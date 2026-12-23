@@ -1,18 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getSessionUser, unauthorized, forbidden, canWrite } from '@/lib/auth';
 import * as XLSX from 'xlsx';
 
 // POST /api/projects/import - استيراد مشروع من ملف Excel
 // expects multipart/form-data with file field and optional name field
+// session + write role required; the imported project is owned by the caller (R2-3)
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
+    if (!canWrite(user)) return forbidden(user.role);
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
     const name = (formData.get('name') as string) || '';
-    const displayCurrency = (formData.get('displayCurrency') as string) || 'YER';
+    const displayCurrency = ((formData.get('displayCurrency') as string) || 'YER').toUpperCase();
+    if (!/^[A-Z]{3}$/.test(displayCurrency)) {
+      return NextResponse.json({ error: 'displayCurrency must be a 3-letter currency code' }, { status: 400 });
+    }
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+    }
+    const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+    if (file.size > MAX_IMPORT_BYTES) {
+      return NextResponse.json({ error: 'File too large (max 10MB)' }, { status: 400 });
     }
 
     const buf = await file.arrayBuffer();
@@ -107,6 +119,8 @@ export async function POST(req: NextRequest) {
         technicalStudy: studies.technicalStudy ?? null,
         financialStudy: studies.financialStudy ?? null,
         economicStudy: studies.economicStudy ?? null,
+        schemaVersion: 1,
+        ownerId: user.id,
       },
     });
 

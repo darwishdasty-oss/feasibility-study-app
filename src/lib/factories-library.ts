@@ -1,8 +1,22 @@
 // مكتبة مصانع الصناعات التحويلية - بيانات واقعية
 // المصادر: Mashroo3k، Pre-Feasibility Studies، FAO
 
+
+/** Provenance annotation attached to every library record (R1-4 / R2-16).
+ *  `institution`/`document` are filled from the documented block-level
+ *  provenance; `period` and `adjustment` are optional per-record fields.
+ *  Values are English proper nouns so any constant can be traced
+ *  internationally. */
+export interface RecordSource {
+  institution: string;
+  document: string;
+  period?: string;
+  adjustment?: string;
+}
 export interface FactoryInfo {
   id: string;
+  /** provenance annotation (R1-4 / R2-16) */
+  source?: RecordSource;
   nameAr: string;
   nameEn: string;
   category: 'food' | 'beverage' | 'textile' | 'plastic' | 'chemical' | 'metal' | 'construction' | 'paper';
@@ -54,7 +68,7 @@ export interface FactoryInfo {
   notes: string;
 }
 
-export const FACTORIES_LIBRARY: FactoryInfo[] = [
+const FACTORIES_LIBRARY_RAW: FactoryInfo[] = [
   // === الصناعات الغذائية ===
   {
     id: 'dairy-factory',
@@ -1187,6 +1201,17 @@ export const FACTORIES_LIBRARY: FactoryInfo[] = [
     notes: 'مشتل نباتات متخصص. 1.2 مليون شتلة سنوياً. ربح 600 مليون ريال. استثمار قليل + عائد سريع.',
   },
 ];
+
+// Block-level provenance (manuscript Table 3); per-record overrides possible.
+const FACTORIES_LIBRARY_SOURCE: RecordSource = {
+  institution: 'Central Bank of Yemen; published agro-industrial documentation',
+  document: 'Financing conditions bulletins; published cost documentation',
+};
+
+export const FACTORIES_LIBRARY: FactoryInfo[] = FACTORIES_LIBRARY_RAW.map((f) => ({
+  source: FACTORIES_LIBRARY_SOURCE,
+  ...f,
+}));
 
 export const FACTORY_CATEGORIES = {
   food: { ar: 'غذائية', en: 'Food', color: 'bg-amber-500/10 text-amber-700' },

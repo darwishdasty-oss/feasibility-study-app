@@ -1,15 +1,30 @@
 const { app, BrowserWindow, Menu, shell } = require('electron');
 const path = require('path');
+const net = require('net');
 const { spawn } = require('child_process');
 
 let mainWindow = null;
 let nextServer = null;
 
+// === اختيار منفذ حر (يبدأ من 3000 ويصعد عند الحاجة) ===
+function findFreePort(startPort) {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', () => {
+      // المنفذ مشغول: جرب التالي
+      resolve(findFreePort(startPort + 1));
+    });
+    probe.once('listening', () => {
+      probe.close(() => resolve(startPort));
+    });
+    probe.listen(startPort);
+  });
+}
+
 // === بدء خادم Next.js ===
-function startNextServer() {
+function startNextServer(port) {
   return new Promise((resolve, reject) => {
     const isDev = !app.isPackaged;
-    const port = 3000;
 
     if (isDev) {
       // وضع التطوير
@@ -19,12 +34,18 @@ function startNextServer() {
         stdio: 'pipe',
       });
     } else {
-      // وضع الإنتاج - استخدم الخادم المدمج
-      nextServer = spawn('node', ['server.js'], {
+      // وضع الإنتاج - الخادم المدمج، مشغّل بثنائية Electron نفسها
+      // (ELECTRON_RUN_AS_NODE=1) فلا يحتاج المستخدم إلى تثبيت Node.js (R2-9)
+      nextServer = spawn(process.execPath, ['server.js'], {
         cwd: path.join(__dirname, '..', '.next', 'standalone'),
-        shell: true,
         stdio: 'pipe',
-        env: { ...process.env, PORT: String(port), NODE_ENV: 'production' },
+        env: {
+          ...process.env,
+          ELECTRON_RUN_AS_NODE: '1',
+          ELECTRON_NO_ATTACH_CONSOLE: '1',
+          PORT: String(port),
+          NODE_ENV: 'production',
+        },
       });
     }
 
@@ -62,7 +83,7 @@ function startNextServer() {
 }
 
 // === إنشاء النافذة ===
-function createWindow() {
+function createWindow(port) {
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -141,7 +162,7 @@ function createWindow() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
 
   // تحميل الصفحة
-  mainWindow.loadURL(`http://localhost:3000`);
+  mainWindow.loadURL(`http://localhost:${port}`);
 
   // إظهار النافذة عند الجاهزية
   mainWindow.once('ready-to-show', () => {
@@ -162,14 +183,15 @@ function createWindow() {
 // === دورة حياة التطبيق ===
 app.whenReady().then(async () => {
   try {
-    console.log('Starting Next.js server...');
-    await startNextServer();
+    const port = await findFreePort(3000);
+    console.log(`Starting Next.js server on port ${port}...`);
+    await startNextServer(port);
     console.log('Server ready, creating window...');
-    createWindow();
+    createWindow(port);
   } catch (err) {
     console.error('Failed to start:', err);
     // محاولة إنشاء النافذة على أي حال
-    createWindow();
+    createWindow(3000);
   }
 });
 
@@ -188,6 +210,6 @@ app.on('before-quit', () => {
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
+    createWindow(3000);
   }
 });

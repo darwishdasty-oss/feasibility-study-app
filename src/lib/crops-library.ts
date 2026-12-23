@@ -1,8 +1,22 @@
 // مكتبة المحاصيل اليمنية - بيانات علمية واقعية
 // المصادر: FAO، وزارة الزراعة اليمنية، IITA، تقارير المزارعين
 
+
+/** Provenance annotation attached to every library record (R1-4 / R2-16).
+ *  `institution`/`document` are filled from the documented block-level
+ *  provenance; `period` and `adjustment` are optional per-record fields.
+ *  Values are English proper nouns so any constant can be traced
+ *  internationally. */
+export interface RecordSource {
+  institution: string;
+  document: string;
+  period?: string;
+  adjustment?: string;
+}
 export interface CropInfo {
   id: string;
+  /** provenance annotation (R1-4 / R2-16) */
+  source?: RecordSource;
   nameAr: string;
   nameEn: string;
   scientificName: string;
@@ -45,7 +59,7 @@ export interface CropInfo {
   suitableRegions: string[]; // مناطق يمنية مناسبة
 }
 
-export const CROPS_LIBRARY: CropInfo[] = [
+const CROPS_LIBRARY_RAW: CropInfo[] = [
   // === الحبوب ===
   {
     id: 'wheat',
@@ -1052,6 +1066,17 @@ export const CROPS_LIBRARY: CropInfo[] = [
     suitableRegions: ['صنعاء', 'ذمار', 'إب', 'تعز', 'الحديدة'],
   },
 ];
+
+// Block-level provenance (manuscript Table 3); per-record overrides possible.
+const CROPS_LIBRARY_SOURCE: RecordSource = {
+  institution: 'Ministry of Agriculture and Irrigation (Yemen); Central Statistical Organization (Yemen)',
+  document: 'Agricultural price bulletins; production indicators',
+};
+
+export const CROPS_LIBRARY: CropInfo[] = CROPS_LIBRARY_RAW.map((c) => ({
+  source: CROPS_LIBRARY_SOURCE,
+  ...c,
+}));
 
 export const CROP_CATEGORIES = {
   cereals: { ar: 'حبوب', en: 'Cereals', color: 'bg-amber-500/10 text-amber-700' },

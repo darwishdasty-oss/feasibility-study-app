@@ -195,6 +195,16 @@ export function FactoriesLibraryDialog({ open, onOpenChange }: { open: boolean; 
 
             <p className="text-xs mb-2 leading-relaxed">{selectedFactory.notes}</p>
 
+            {selectedFactory.source && (
+              <div className="text-[10px] text-muted-foreground mb-2 p-2 rounded bg-secondary/40 border">
+                <span className="font-medium">{locale === 'ar' ? 'المصدر: ' : 'Source: '}</span>
+                {selectedFactory.source.institution}
+                {selectedFactory.source.document ? ` — ${selectedFactory.source.document}` : ''}
+                {selectedFactory.source.period ? ` (${selectedFactory.source.period})` : ''}
+                {selectedFactory.source.adjustment ? ` — ${locale === 'ar' ? 'تعديل: ' : 'adjustment: '}${selectedFactory.source.adjustment}` : ''}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[10px] mb-2">
               <InfoBox label={locale === 'ar' ? 'الاستثمار' : 'Investment'} value={fmt(selectedFactory.initialInvestment)} highlight />
               <InfoBox label={locale === 'ar' ? 'ربح سنوي' : 'Annual Profit'} value={fmt(selectedFactory.annualProfit)} highlight />

@@ -1,9 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getSessionUser, unauthorized, forbidden } from '@/lib/auth';
 
-// GET /api/v1/stats - إحصائيات عامة للوحة المطورين
-export async function GET() {
+// GET /api/v1/stats - إحصائيات عامة للوحة المطورين (admin session required)
+export async function GET(req: NextRequest) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return forbidden(user.role);
+
     const [projectCount, userCount, attachmentCount, activityCount] = await Promise.all([
       db.project.count(),
       db.user.count(),

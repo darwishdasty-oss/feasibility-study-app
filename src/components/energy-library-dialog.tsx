@@ -185,6 +185,11 @@ export function EnergyLibraryDialog({ open, onOpenChange }: { open: boolean; onO
                     <Badge variant="outline" className="text-[9px]">{p.areaRequired} م²</Badge>
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-1 line-clamp-2">{p.notes}</p>
+                  {p.source && (
+                    <p className="text-[9px] text-muted-foreground/80 mt-0.5 line-clamp-1">
+                      {locale === 'ar' ? 'المصدر: ' : 'Source: '}{p.source.institution}
+                    </p>
+                  )}
                 </Card>
               ))}
             </div>

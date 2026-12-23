@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getSessionUser, unauthorized, forbidden, canWrite } from '@/lib/auth';
 import { CURRENCIES, type CurrencyCode } from '@/lib/currencies';
 
-// GET /api/settings/exchange-rates
-export async function GET() {
+// GET /api/settings/exchange-rates (session required)
+export async function GET(req: NextRequest) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
     const setting = await db.setting.findUnique({ where: { id: 'singleton' } });
     const storedRates = (setting?.data as any)?.rates ?? {};
     // ادمج المعدلات الافتراضية مع المخزنة
@@ -19,9 +22,12 @@ export async function GET() {
   }
 }
 
-// PUT /api/settings/exchange-rates
+// PUT /api/settings/exchange-rates (session + write role required)
 export async function PUT(req: NextRequest) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
+    if (!canWrite(user)) return forbidden(user.role);
     const { rates } = await req.json();
     if (!rates || typeof rates !== 'object') {
       return NextResponse.json({ error: 'Invalid rates' }, { status: 400 });

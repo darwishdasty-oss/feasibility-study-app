@@ -1,10 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getSessionUser, unauthorized } from '@/lib/auth';
 import { CURRENCIES } from '@/lib/currencies';
 
-// GET /api/settings/live-rates - جلب أسعار صرف حية من API مجاني
-export async function GET() {
+// GET /api/settings/live-rates - جلب أسعار صرف حية من API مجاني (session required)
+export async function GET(req: NextRequest) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
     const res = await fetch(`https://open.er-api.com/v6/latest/USD`, {
       next: { revalidate: 3600 },
     });

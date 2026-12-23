@@ -58,3 +58,5 @@ uploads/
 .cache/
 coverage/
 *.pid
+tsconfig.tsbuildinfo
+*.tsbuildinfo

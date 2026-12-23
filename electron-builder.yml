@@ -20,7 +20,7 @@ win:
         - x64
         - ia32
   icon: public/icons/icon-512.png
-  artifactName: ${productName}-Setup-${version}.${ext}
+  artifactName: Feasibility-Study-App-Setup-${version}.${ext}
 nsis:
   oneClick: false
   perMachine: false

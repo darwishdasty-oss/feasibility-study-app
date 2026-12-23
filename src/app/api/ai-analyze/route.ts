@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getSessionUser, unauthorized, forbidden, canWrite, getProjectForUser } from '@/lib/auth';
 import { calculateIndicators, numOr } from '@/lib/calculations';
 import { CURRENCIES, type CurrencyCode } from '@/lib/currencies';
 
 // POST /api/ai-analyze - تحليل ذكي لمشروع باستخدام LLM
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
+    if (!canWrite(user)) return forbidden(user.role);
     const { projectId, currency = 'YER' } = await req.json();
     if (!projectId) return NextResponse.json({ error: 'projectId required' }, { status: 400 });
 
-    const project = await db.project.findUnique({ where: { id: projectId } });
-    if (!project) return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+    const access = await getProjectForUser(projectId, user);
+    if (!access.ok) return access.response;
+    const project = access.project;
 
     const cur = CURRENCIES[currency as CurrencyCode] ?? CURRENCIES.YER;
     const fin = (project.financialStudy as any) ?? {};

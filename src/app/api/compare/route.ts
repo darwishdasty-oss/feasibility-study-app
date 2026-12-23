@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getSessionUser, unauthorized, canReadAll } from '@/lib/auth';
 import { CURRENCIES, type CurrencyCode } from '@/lib/currencies';
 import { calculateIndicators, numOr } from '@/lib/calculations';
 
@@ -7,14 +8,21 @@ import { calculateIndicators, numOr } from '@/lib/calculations';
 // body: { ids: string[], currency: 'YER' }
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
     const { ids, currency = 'YER' } = await req.json();
     if (!Array.isArray(ids) || ids.length < 2) {
       return NextResponse.json({ error: 'At least 2 project IDs required' }, { status: 400 });
     }
 
-    const projects = await db.project.findMany({ where: { id: { in: ids } } });
+    const projects = await db.project.findMany({
+      where: { id: { in: ids }, ...(canReadAll(user) ? {} : { ownerId: user.id }) },
+    });
     if (projects.length < 2) {
-      return NextResponse.json({ error: 'Not enough projects found' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Not enough accessible projects found: comparison is limited to projects you own (admins may compare all)' },
+        { status: 404 }
+      );
     }
 
     const cur = CURRENCIES[currency as CurrencyCode] ?? CURRENCIES.YER;

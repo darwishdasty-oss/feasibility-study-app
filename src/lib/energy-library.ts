@@ -1,8 +1,22 @@
 // مكتبة مشاريع الطاقة المتجددة - بيانات واقعية لليمن
 // المصادر: IRENA, World Bank, NREL, دراسات اليمن
 
+
+/** Provenance annotation attached to every library record (R1-4 / R2-16).
+ *  `institution`/`document` are filled from the documented block-level
+ *  provenance; `period` and `adjustment` are optional per-record fields.
+ *  Values are English proper nouns so any constant can be traced
+ *  internationally. */
+export interface RecordSource {
+  institution: string;
+  document: string;
+  period?: string;
+  adjustment?: string;
+}
 export interface EnergyProject {
   id: string;
+  /** provenance annotation (R1-4 / R2-16) */
+  source?: RecordSource;
   nameAr: string;
   nameEn: string;
   type: 'solar-pv' | 'solar-thermal' | 'wind' | 'biogas' | 'hydro' | 'hybrid';
@@ -38,7 +52,7 @@ export interface EnergyProject {
   challenges: string[];
 }
 
-export const ENERGY_PROJECTS: EnergyProject[] = [
+const ENERGY_PROJECTS_RAW: EnergyProject[] = [
   {
     id: 'solar-rooftop-10kw',
     nameAr: 'نظام طاقة شمسية منزلي 10 kW',
@@ -310,6 +324,17 @@ export const ENERGY_PROJECTS: EnergyProject[] = [
     challenges: ['استثمار 300M', 'صيانة مزدوجة', 'تعقيد النظام'],
   },
 ];
+
+// Block-level provenance (manuscript Table 3); per-record overrides possible.
+const ENERGY_PROJECTS_SOURCE: RecordSource = {
+  institution: 'Published renewable-energy project documentation (Yemen); published national tariff schedules',
+  document: 'Project documentation; national tariff schedules',
+};
+
+export const ENERGY_PROJECTS: EnergyProject[] = ENERGY_PROJECTS_RAW.map((e) => ({
+  source: ENERGY_PROJECTS_SOURCE,
+  ...e,
+}));
 
 export const ENERGY_TYPES = {
   'solar-pv': { ar: 'طاقة شمسية', en: 'Solar PV', color: 'bg-amber-500/10 text-amber-700' },

@@ -7,7 +7,12 @@ import PptxGenJS from 'pptxgenjs';
 // GET /api/projects/[id]/export-pptx?currency=YER
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { getSessionUser, unauthorized, getProjectForUser } = await import('@/lib/auth');
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
     const { id } = await params;
+    const access = await getProjectForUser(id, user);
+    if (!access.ok) return access.response;
     const url = new URL(req.url);
     const currency = (url.searchParams.get('currency') || 'YER') as CurrencyCode;
     const cur = CURRENCIES[currency] ?? CURRENCIES.YER;
@@ -158,7 +163,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         chartColors: [GREEN, RED],
         showLegend: true,
         legendPos: 'b',
-        valAxisNumFmt: '#,##0',
+        valAxisLabelFormatCode: '#,##0',
         catAxisLabelFontSize: 10,
         valAxisLabelFontSize: 10,
       });
@@ -208,7 +213,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const safeNameAscii = project.name.replace(/[^\x00-\x7F]/g, '_').replace(/[^\w\.\- ]/g, '_').slice(0, 60) || 'project';
     const safeNameUtf8 = encodeURIComponent(project.name.replace(/[^\p{L}\p{N}\-_ ]/gu, '_').slice(0, 60));
 
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         'Content-Disposition': `attachment; filename="${safeNameAscii}.pptx"; filename*=UTF-8''${safeNameUtf8}.pptx`,

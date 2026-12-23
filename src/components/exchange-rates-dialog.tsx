@@ -10,9 +10,11 @@ import { Card } from '@/components/ui/card';
 import { useExchangeRates } from '@/hooks/use-exchange-rates';
 import { useTranslation } from '@/hooks/use-translation';
 import { CURRENCIES, setCustomRates } from '@/lib/currencies';
+import { useToast } from '@/hooks/use-toast';
 import { Loader2, RefreshCw, Save, Coins, TrendingUp } from 'lucide-react';
 
 export function ExchangeRatesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const { toast } = useToast();
   const { t, locale } = useTranslation();
   const { rates, isLoading, update } = useExchangeRates();
   // قاموس مؤقت للتعديلات المحلية

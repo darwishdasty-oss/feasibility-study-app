@@ -26,6 +26,14 @@ export interface ProjectFull extends ProjectListItem {
   economicStudy: any;
   exchangeRates: any;
   language: string;
+  // التحليلات المتقدمة (تطابق مخطط Prisma — كان ينقصها النوع فأخفى 33+ خطأ typescript، R2-8/R2-11)
+  swotAnalysis?: any;
+  porterAnalysis?: any;
+  riskRegister?: any;
+  projectPhases?: any;
+  kpiData?: any;
+  customFields?: any;
+  resources?: any;
 }
 
 export function useProjects() {

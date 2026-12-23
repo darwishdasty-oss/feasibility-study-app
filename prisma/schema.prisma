@@ -16,6 +16,13 @@ model Project {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  // الملكية: المشروع يملكه مستخدم واحد (فرض التحقق server-side، نقطة R2-3)
+  ownerId         String?
+  owner           User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+
+  // إصدار مخطط بيانات الدراسة (يقود أي ترحيل مستقبلي، نقطة R2-8)
+  schemaVersion   Int      @default(1)
+
   // بيانات التأسيس
   establishment   Json?
   // الدراسات
@@ -95,6 +102,7 @@ model User {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   sessions  Session[]
+  projects  Project[]
 }
 
 model Session {

@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getSessionUser, unauthorized, forbidden, canWrite, getProjectForUser } from '@/lib/auth';
 import { writeFile, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
 
 // GET - list attachments
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
     const { id } = await params;
+    const access = await getProjectForUser(id, user);
+    if (!access.ok) return access.response;
     const attachments = await db.attachment.findMany({
       where: { projectId: id },
       orderBy: { uploadedAt: 'desc' },
@@ -22,7 +27,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 // POST - upload attachment
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
+    if (!canWrite(user)) return forbidden(user.role);
     const { id } = await params;
+    const access = await getProjectForUser(id, user);
+    if (!access.ok) return access.response;
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
     const category = (formData.get('category') as string) || 'general';
@@ -81,7 +91,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 // DELETE - remove attachment
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
+    if (!canWrite(user)) return forbidden(user.role);
     const { id } = await params;
+    const access = await getProjectForUser(id, user);
+    if (!access.ok) return access.response;
     const url = new URL(req.url);
     const attachmentId = url.searchParams.get('attachmentId');
     if (!attachmentId) return NextResponse.json({ error: 'attachmentId required' }, { status: 400 });

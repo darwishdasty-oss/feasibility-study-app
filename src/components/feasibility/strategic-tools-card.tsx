@@ -176,7 +176,7 @@ export function StrategicToolsCard() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {porterForces.map((f) => {
-              const value = porterData[f.key] ?? 3;
+              const value = Number(porterData[f.key as 'supplier' | 'buyer' | 'newEntrants' | 'substitutes' | 'rivalry'] ?? 3);
               const color = value >= 4 ? 'text-red-600' : value >= 3 ? 'text-amber-600' : 'text-emerald-600';
               return (
                 <div key={f.key} className="p-3 rounded-md border bg-secondary/30">

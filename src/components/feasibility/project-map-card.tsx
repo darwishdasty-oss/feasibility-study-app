@@ -52,7 +52,7 @@ export function ProjectMapCard() {
   if (projectLocation) {
     for (const [name, coords] of Object.entries(YEMEN_REGIONS)) {
       if (projectLocation.includes(name)) {
-        matchedRegion = { name, ...coords };
+        matchedRegion = { ...coords, name };
         break;
       }
     }

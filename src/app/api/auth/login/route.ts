@@ -29,17 +29,24 @@ export async function POST(req: Request) {
       data: { userId: user.id, token, expiresAt },
     });
 
-    const cookieStore = await cookies();
-    cookieStore.set('session_token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      expires: expiresAt,
-      path: '/',
-    });
+    // cookie is best-effort: API/script clients consume the returned token
+    // (Bearer / x-api-key / ?key=) even when no cookie can be set
+    try {
+      const cookieStore = await cookies();
+      cookieStore.set('session_token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        expires: expiresAt,
+        path: '/',
+      });
+    } catch {
+      // no request-scoped cookie store available
+    }
 
     return NextResponse.json({
       user: { id: user.id, email: user.email, name: user.name, role: user.role },
+      token,
     });
   } catch (error) {
     console.error('POST /auth/login:', error);

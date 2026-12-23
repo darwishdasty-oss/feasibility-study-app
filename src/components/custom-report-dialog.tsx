@@ -140,7 +140,7 @@ export function CustomReportDialog({ open, onOpenChange }: { open: boolean; onOp
                   onClick={() => handleToggle(s.key)}
                 >
                   <div className="flex items-center gap-2">
-                    <Checkbox checked={selectedSections.includes(s.key)} readOnly />
+                    <Checkbox checked={selectedSections.includes(s.key)} className="pointer-events-none" tabIndex={-1} />
                     <span className="text-xs">{locale === 'ar' ? s.ar : s.en}</span>
                   </div>
                 </Card>

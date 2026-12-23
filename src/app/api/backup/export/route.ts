@@ -1,17 +1,33 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getSessionUser, unauthorized, canReadAll } from '@/lib/auth';
+import { STUDY_SCHEMA_VERSION } from '@/lib/study-schema';
 
-// GET /api/backup/export - تصدير جميع المشاريع كملف JSON واحد
-export async function GET() {
+// GET /api/backup/export - تصدير نسخة احتياطية (session required)
+// Admins export every project; other users export their own projects only.
+// ownerId is intentionally NOT exported: the backup is a portable artefact,
+// and on import the projects are owned by the importing account.
+export async function GET(req: NextRequest) {
   try {
-    const projects = await db.project.findMany();
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
+
+    const where = canReadAll(user) ? undefined : { ownerId: user.id };
+    const projects = await db.project.findMany({ where });
     const settings = await db.setting.findUnique({ where: { id: 'singleton' } });
 
+    const portable = projects.map((p) => {
+      const { ownerId: _ownerId, ...rest } = p;
+      return rest;
+    });
+
     const backup = {
-      version: '1.0.0',
+      version: '1.1.1',
+      schemaVersion: STUDY_SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
-      projectsCount: projects.length,
-      projects,
+      exportedBy: user.email,
+      projectsCount: portable.length,
+      projects: portable,
       settings: settings?.data ?? null,
     };
 

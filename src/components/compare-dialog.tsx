@@ -132,7 +132,7 @@ export function CompareDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                   onClick={() => handleToggle(p.id)}
                 >
                   <div className="flex items-center gap-3">
-                    <Checkbox checked={selected.includes(p.id)} readOnly />
+                    <Checkbox checked={selected.includes(p.id)} className="pointer-events-none" tabIndex={-1} />
                     <FileText className="size-4 text-primary" />
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-sm truncate">{p.name}</div>

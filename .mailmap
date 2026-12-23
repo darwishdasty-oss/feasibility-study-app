@@ -1,0 +1,10 @@
+# Map all historical commit identities to the canonical author
+# (CITATION.cff: Abbas Ahmed Mohammed Hebah).
+# The secondary identity (Mohammed Mahdi Abdo / mhmdmhdybdh07@gmail.com)
+# is the corresponding author's own secondary account - see the README
+# history note. History is intentionally NOT rewritten: the Zenodo
+# version records anchor to the original commit hashes (v1.0.0 -> 96d70fd,
+# v1.1.0 -> 2bbb403). Reviewer point: SOFTX-D-26-01641R1 R2-18.
+Abbas Ahmed Mohammed Hebah <darwishdasty@gmail.com> <mhmdmhdybdh07@gmail.com>
+Abbas Ahmed Mohammed Hebah <darwishdasty@gmail.com> <darwishdasty@gmail.com>
+Abbas Ahmed Mohammed Hebah <darwishdasty@gmail.com> <darwishdasty-oss@users.noreply.github.com>

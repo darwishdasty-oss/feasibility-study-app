@@ -24,5 +24,7 @@ jobs:
       - name: Prisma generate
         run: bunx prisma generate
 
-      - name: Run unit tests (financial engines)
+      - name: Run unit tests (engines + API routes)
         run: bun test tests/
+        env:
+          DATABASE_URL: "file:./db/ci.db"

@@ -512,7 +512,7 @@ export function SamplesBrowserSection() {
                         {csvPreview.map((row, i) => (
                           <tr key={i} className="border-t">
                             {Object.values(row).map((v, j) => (
-                              <td key={j} className="p-1.5 truncate max-w-32">{v}</td>
+                              <td key={j} className="p-1.5 truncate max-w-32">{String(v ?? '')}</td>
                             ))}
                           </tr>
                         ))}

@@ -6,7 +6,12 @@ import { CURRENCIES, type CurrencyCode } from '@/lib/currencies';
 // GET /api/projects/[id]/export-xlsx?currency=YER
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { getSessionUser, unauthorized, getProjectForUser } = await import('@/lib/auth');
+    const user = await getSessionUser(req);
+    if (!user) return unauthorized();
     const { id } = await params;
+    const access = await getProjectForUser(id, user);
+    if (!access.ok) return access.response;
     const url = new URL(req.url);
     const currency = (url.searchParams.get('currency') || 'YER') as CurrencyCode;
     const cur = CURRENCIES[currency] ?? CURRENCIES.YER;

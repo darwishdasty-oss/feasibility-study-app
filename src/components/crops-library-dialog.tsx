@@ -231,6 +231,15 @@ export function CropsLibraryDialog({ open, onOpenChange }: { open: boolean; onOp
                   </div>
                 </div>
                 <p className="text-xs mb-2 leading-relaxed">{selectedCrop.notes}</p>
+                {selectedCrop.source && (
+                  <div className="text-[10px] text-muted-foreground mb-2 p-2 rounded bg-secondary/40 border">
+                    <span className="font-medium">{locale === 'ar' ? 'المصدر: ' : 'Source: '}</span>
+                    {selectedCrop.source.institution}
+                    {selectedCrop.source.document ? ` — ${selectedCrop.source.document}` : ''}
+                    {selectedCrop.source.period ? ` (${selectedCrop.source.period})` : ''}
+                    {selectedCrop.source.adjustment ? ` — ${locale === 'ar' ? 'تعديل: ' : 'adjustment: '}${selectedCrop.source.adjustment}` : ''}
+                  </div>
+                )}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[10px]">
                   <InfoBox label={locale === 'ar' ? 'الموسم' : 'Season'} value={selectedCrop.plantingSeason} />
                   <InfoBox label={locale === 'ar' ? 'التربة' : 'Soil'} value={selectedCrop.soilType} />
@@ -359,8 +368,8 @@ export function CropsLibraryDialog({ open, onOpenChange }: { open: boolean; onOp
                   </div>
                   <p className="text-xs leading-relaxed">
                     {locale === 'ar'
-                      ? `بناءً على المقارنة، "${bestCrop ? (locale === 'ar' ? bestCrop.nameAr : bestCrop.nameEn) : ''}" هو الأعلى ربحية بـ ${bestCrop ? fmt(bestCrop.profitPerHa) : ''}/هكتار.`
-                      : `Based on comparison, "${bestCrop ? (locale === 'ar' ? bestCrop.nameAr : bestCrop.nameEn) : ''}" has the highest profitability at ${bestCrop ? fmt(bestCrop.profitPerHa) : ''}/ha.`}
+                      ? `بناءً على المقارنة، "${bestCrop ? bestCrop.nameAr : ''}" هو الأعلى ربحية بـ ${bestCrop ? fmt(bestCrop.profitPerHa) : ''}/هكتار.`
+                      : `Based on comparison, "${bestCrop ? bestCrop.nameEn : ''}" has the highest profitability at ${bestCrop ? fmt(bestCrop.profitPerHa) : ''}/ha.`}
                   </p>
                 </Card>
 

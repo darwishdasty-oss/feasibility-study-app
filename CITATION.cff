@@ -5,14 +5,14 @@ authors:
   - family-names: Hebah
     given-names: Abbas Ahmed Mohammed
     orcid: "https://orcid.org/0009-0000-5689-2157"
-version: v1.1.0
+version: v1.1.1
 date-released: "2026-12-23"
 # Version-specific DOI minted by Zenodo for the v1.1.0 GitHub Release.
 doi: 10.5281/zenodo.25556227
 identifiers:
   - type: doi
     value: 10.5281/zenodo.25556227
-    description: Version 1.1.0 (this release)
+    description: Version 1.1.1 (this release)
   - type: doi
     value: 10.5281/zenodo.23430652
     description: Concept DOI (all versions)

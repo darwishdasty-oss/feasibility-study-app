@@ -114,7 +114,7 @@ export function ProjectInfoDialog({ open, onOpenChange }: { open: boolean; onOpe
           <MiniStat label="NPV" value={fmt(indicators.npv)} positive={indicators.npv >= 0} />
           <MiniStat label="IRR" value={indicators.irr !== null ? `${indicators.irr.toFixed(1)}%` : '—'} positive={indicators.irr !== null && indicators.irr > (numOr(eco.discountRate, 10))} />
           <MiniStat label="ROI" value={`${indicators.roi.toFixed(0)}%`} positive={indicators.roi >= 0} />
-          <MiniStat label={locale === 'ar' ? 'استرداد' : 'Payback'} value={indicators.paybackPeriod !== null ? `${indicators.paybackPeriod.toFixed(1)} ${locale === 'ar' ? 'سنة' : 'yr'}` : '—'} />
+          <MiniStat label={locale === 'ar' ? 'استرداد' : 'Payback'} value={indicators.paybackPeriod !== null ? `${indicators.paybackPeriod.toFixed(1)} ${locale === 'ar' ? 'سنة' : 'yr'}` : '—'} positive={indicators.paybackPeriod !== null} />
         </div>
 
         {/* شارة الجدوى */}

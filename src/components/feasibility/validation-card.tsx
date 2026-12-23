@@ -96,7 +96,7 @@ export function ValidationCard() {
                   <div className="text-xs">{locale === 'ar' ? issue.messageAr : issue.messageEn}</div>
                   <div className="flex items-center gap-1 mt-0.5">
                     <Badge variant="outline" className="text-[9px] h-4">{issue.study}</Badge>
-                    <Badge variant="ghost" className="text-[9px] h-4 font-mono">{issue.field}</Badge>
+                    <Badge variant="outline" className="text-[9px] h-4 font-mono opacity-80">{issue.field}</Badge>
                   </div>
                 </div>
               </div>
