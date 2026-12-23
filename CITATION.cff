@@ -7,10 +7,12 @@ authors:
     orcid: "https://orcid.org/0009-0000-5689-2157"
 version: v1.1.0
 date-released: "2026-12-23"
-# Concept DOI resolves to the latest version record (v1.1.0); the version-specific
-# DOI is minted automatically by Zenodo when the GitHub Release v1.1.0 is published.
-doi: 10.5281/zenodo.23430652
+# Version-specific DOI minted by Zenodo for the v1.1.0 GitHub Release.
+doi: 10.5281/zenodo.25556227
 identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25556227
+    description: Version 1.1.0 (this release)
   - type: doi
     value: 10.5281/zenodo.23430652
     description: Concept DOI (all versions)
