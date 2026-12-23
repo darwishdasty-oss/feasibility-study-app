@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { SAMPLE_PROJECTS, type SampleProject } from '@/lib/sample-projects';
 import { CURRENCIES } from '@/lib/currencies';
+import { numOr } from '@/lib/calculations';
 import { Loader2, FolderOpen, Sparkles, GitCompare, Trophy, Plus, X, Upload, FileSpreadsheet } from 'lucide-react';
 import { formatCurrency } from '@/lib/currencies';
 import { cn } from '@/lib/utils';
@@ -207,7 +208,7 @@ export function SamplesBrowserSection() {
               yearsData,
             },
             economicStudy: {
-              discountRate: Number(row['discountRate'] || row['معدل الخصم'] || 10),
+              discountRate: numOr(row['discountRate'] ?? row['معدل الخصم'], 10),
             },
           }),
         });

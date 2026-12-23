@@ -1,5 +1,13 @@
 // محاكاة مونت كارلو - تحليل المخاطر الكمي
 // يولّد آلاف السيناريوهات العشوائية لحساب توزيع الاحتمالات
+//
+// v1.1.0 revisions (SoftwareX SOFTX-D-26-01641R1 review round):
+//  1. Optional deterministic seed (reproducible results)             [Reviewer 2, point 12]
+//  2. Histogram's last bin is inclusive → the maximum NPV is counted [Reviewer 2, point 12]
+//  3. IRR per iteration now uses the verified engine in
+//     calculations.ts (convergence-checked, bisection fallback)      [Reviewer 2, point 5]
+
+import { calculateIRR } from './calculations';
 
 export interface MonteCarloInputs {
   initialInvestment: number;
@@ -9,6 +17,8 @@ export interface MonteCarloInputs {
   revenueVolatility: number; // مثال: 0.2 = ±20%
   costVolatility: number;
   iterations: number; // عدد التجارب
+  /** بذرة عشوائية اختيارية — نفس البذرة تعطي نفس النتائج تماماً */
+  seed?: number;
 }
 
 export interface MonteCarloResult {
@@ -32,11 +42,23 @@ export interface MonteCarloResult {
   cvar95: number; // Conditional VaR
 }
 
-// مولّد أرقام عشوائية بتوزيع طبيعي (Box-Muller)
-function normalRandom(mean: number, std: number): number {
+// مولّد أرقام شبه عشوائية حتمي (mulberry32) — يسمح بتكرار المحاكاة بنفس البذرة
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// مولّد أرقام عشوائية بتوزيع طبيعي (Box-Muller) فوق مولّد موحد مُمرَّر
+function normalRandom(mean: number, std: number, rand: () => number): number {
   let u = 0, v = 0;
-  while (u === 0) u = Math.random();
-  while (v === 0) v = Math.random();
+  while (u === 0) u = rand();
+  while (v === 0) v = rand();
   const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   return mean + z * std;
 }
@@ -51,6 +73,12 @@ export function runMonteCarlo(inputs: MonteCarloInputs): MonteCarloResult {
     iterations,
   } = inputs;
 
+  // بذرة حتمية اختيارية: نفس البذرة → نفس النتائج تماماً (قابلية التكرار)
+  const seed = inputs.seed;
+  const rand = seed !== undefined && seed !== null && Number.isFinite(Number(seed))
+    ? mulberry32(Number(seed))
+    : Math.random;
+
   const r = discountRate / 100;
   const npvs: number[] = [];
   const irrs: number[] = [];
@@ -64,8 +92,8 @@ export function runMonteCarlo(inputs: MonteCarloInputs): MonteCarloResult {
 
     for (const year of yearsData) {
       // توليد إيرادات وتكاليف عشوائية بتوزيع طبيعي
-      const randomRev = normalRandom(year.revenues, year.revenues * revenueVolatility);
-      const randomCost = normalRandom(year.costs, year.costs * costVolatility);
+      const randomRev = normalRandom(year.revenues, year.revenues * revenueVolatility, rand);
+      const randomCost = normalRandom(year.costs, year.costs * costVolatility, rand);
 
       const netCF = Math.max(0, randomRev) - Math.max(0, randomCost);
       cashFlows.push(netCF);
@@ -80,8 +108,8 @@ export function runMonteCarlo(inputs: MonteCarloInputs): MonteCarloResult {
     // حفظ عينة من المسارات
     if (i < samplePathCount) samplePaths.push(path);
 
-    // حساب IRR مبسّط
-    const irr = simpleIRR(cashFlows);
+    // IRR عبر المحرك المتحقق من التقارب (calculations.ts)
+    const irr = calculateIRR(cashFlows);
     if (irr !== null) irrs.push(irr);
   }
 
@@ -114,20 +142,26 @@ export function runMonteCarlo(inputs: MonteCarloInputs): MonteCarloResult {
   // CVaR: متوسط الخسائر تحت الـ VaR
   const cvar95 = expectedShortfall;
 
-  // توزيع NPV في bins
+  // توزيع NPV في bins — الحاوية الأخيرة شاملة (≤) حتى لا يضيع الحد الأقصى
   const binCount = 20;
   const range = npvMax - npvMin;
   const binSize = range / binCount;
-  const distribution = [];
-  for (let b = 0; b < binCount; b++) {
-    const binStart = npvMin + b * binSize;
-    const binEnd = binStart + binSize;
-    const count = npvs.filter((v) => v >= binStart && v < binEnd).length;
-    distribution.push({
-      bin: `${formatShort(binStart)} - ${formatShort(binEnd)}`,
-      count,
-      npv: binStart + binSize / 2,
-    });
+  const distribution: Array<{ bin: string; count: number; npv: number }> = [];
+  if (range === 0 || !Number.isFinite(binSize) || binSize === 0) {
+    // توزيع منحل (تقلب = 0): حاوية واحدة تحتوي كل القيم
+    distribution.push({ bin: formatShort(npvMin), count: npvs.length, npv: npvMin });
+  } else {
+    for (let b = 0; b < binCount; b++) {
+      const binStart = npvMin + b * binSize;
+      const binEnd = binStart + binSize;
+      const isLast = b === binCount - 1;
+      const count = npvs.filter((v) => v >= binStart && (isLast ? v <= npvMax : v < binEnd)).length;
+      distribution.push({
+        bin: `${formatShort(binStart)} - ${formatShort(binEnd)}`,
+        count,
+        npv: binStart + binSize / 2,
+      });
+    }
   }
 
   return {
@@ -157,29 +191,4 @@ function formatShort(n: number): string {
   if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(1) + 'M';
   if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1) + 'K';
   return n.toFixed(0);
-}
-
-// IRR مبسّط - Newton-Raphson
-function simpleIRR(cashFlows: number[]): number | null {
-  if (cashFlows.length < 2) return null;
-  const hasPositive = cashFlows.some((v) => v > 0);
-  const hasNegative = cashFlows.some((v) => v < 0);
-  if (!hasPositive || !hasNegative) return null;
-
-  let rate = 0.1;
-  for (let i = 0; i < 50; i++) {
-    let npv = 0;
-    let dnpv = 0;
-    for (let t = 0; t < cashFlows.length; t++) {
-      const factor = Math.pow(1 + rate, t);
-      npv += cashFlows[t] / factor;
-      if (t > 0) dnpv += (-t * cashFlows[t]) / Math.pow(1 + rate, t + 1);
-    }
-    if (Math.abs(dnpv) < 1e-9) break;
-    const newRate = rate - npv / dnpv;
-    if (Math.abs(newRate - rate) < 1e-6) return newRate * 100;
-    rate = newRate;
-    if (rate < -0.99) rate = -0.99;
-  }
-  return rate * 100;
 }

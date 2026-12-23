@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { calculateIndicators } from '@/lib/calculations';
+import { calculateIndicators, numOr } from '@/lib/calculations';
 import { CURRENCIES, type CurrencyCode } from '@/lib/currencies';
 
 // POST /api/ai-analyze - تحليل ذكي لمشروع باستخدام LLM
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
       interestRate: Number(fin.interestRate) || 0,
       loanPeriod: Number(fin.loanPeriod) || 0,
       yearsData,
-      discountRate: Number(eco.discountRate) || 10,
+      discountRate: numOr(eco.discountRate, 10),
     });
 
     // تجهيز ملخص البيانات للـ LLM

@@ -6,7 +6,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatCurrency } from '@/lib/currencies';
-import { calculateIndicators } from '@/lib/calculations';
+import { calculateIndicators, numOr } from '@/lib/calculations';
 import { AnimatedNumber, Reveal, AnimatedProgress } from './animations';
 import {
   TrendingUp, TrendingDown, Wallet, FileText, Users, BarChart3,
@@ -50,7 +50,7 @@ export function ExecutiveDashboard() {
       interestRate: Number(fin.interestRate) || 0,
       loanPeriod: Number(fin.loanPeriod) || 0,
       yearsData,
-      discountRate: Number(eco.discountRate) || 10,
+      discountRate: numOr(eco.discountRate, 10),
     });
     const est = (p as any).establishment ?? {};
     return {

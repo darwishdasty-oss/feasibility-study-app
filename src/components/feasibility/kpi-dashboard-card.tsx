@@ -7,7 +7,7 @@ import { useAppStore } from '@/store/app-store';
 import { useProject } from '@/hooks/use-projects';
 import { useTranslation } from '@/hooks/use-translation';
 import { formatCurrency, CURRENCIES, type CurrencyCode } from '@/lib/currencies';
-import { calculateIndicators } from '@/lib/calculations';
+import { calculateIndicators, numOr } from '@/lib/calculations';
 import { TrendingUp, TrendingDown, Wallet, Users, Activity, Target, Percent, Gauge } from 'lucide-react';
 import {
   ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
@@ -37,7 +37,7 @@ export function KpiDashboardCard() {
     interestRate: Number(fin.interestRate) || 0,
     loanPeriod: Number(fin.loanPeriod) || 0,
     yearsData,
-    discountRate: Number(eco.discountRate) || 10,
+    discountRate: numOr(eco.discountRate, 10),
   });
 
   const cur = CURRENCIES[displayCurrency as CurrencyCode];
@@ -46,10 +46,10 @@ export function KpiDashboardCard() {
   // KPIs مقسّمة لفئات
   const financialKpis = [
     { name: t('ecoNPV'), value: indicators.npv, target: 0, unit: 'currency', higherBetter: true },
-    { name: t('ecoIRR'), value: indicators.irr ?? 0, target: Number(eco.discountRate) || 10, unit: '%', higherBetter: true },
+    { name: t('ecoIRR'), value: indicators.irr ?? 0, target: numOr(eco.discountRate, 10), unit: '%', higherBetter: true },
     { name: t('ecoROI'), value: indicators.roi, target: 15, unit: '%', higherBetter: true },
     { name: t('ecoProfitabilityIndex'), value: indicators.profitabilityIndex, target: 1, unit: '', higherBetter: true },
-    { name: t('mirr'), value: indicators.mirr ?? 0, target: Number(eco.discountRate) || 10, unit: '%', higherBetter: true },
+    { name: t('mirr'), value: indicators.mirr ?? 0, target: numOr(eco.discountRate, 10), unit: '%', higherBetter: true },
   ];
 
   const operationalKpis = [

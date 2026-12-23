@@ -5,9 +5,9 @@ import { useProject } from '@/hooks/use-projects';
 import { useTranslation } from '@/hooks/use-translation';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, TrendingUp, TrendingDown, Wallet, BarChart3, Target, Percent, Clock, Sparkles, Activity, Gauge } from 'lucide-react';
+import { Loader2, TrendingUp, TrendingDown, Wallet, BarChart3, Target, Percent, Clock, Sparkles, Activity, Gauge, AlertTriangle } from 'lucide-react';
 import { formatCurrency, CURRENCIES, type CurrencyCode } from '@/lib/currencies';
-import { calculateIndicators, type YearRow } from '@/lib/calculations';
+import { calculateIndicators, numOr, type YearRow } from '@/lib/calculations';
 import { ValidationCard } from './validation-card';
 import { LandAnalysisCard } from './land-analysis-card';
 import { AiAnalysisCard } from './ai-analysis-card';
@@ -66,8 +66,28 @@ export function ResultsSection() {
     interestRate: Number(fin.interestRate) || 0,
     loanPeriod: Number(fin.loanPeriod) || 0,
     yearsData,
-    discountRate: Number(eco.discountRate) || 10,
+    discountRate: numOr(eco.discountRate, 10),
+    taxRate: Number(fin.taxRate) || 0,
   });
+
+  // نصوص تحذيرات المحرك (تعدد جذور IRR / عدم التقارب)
+  const warningTexts: Record<string, { ar: string; en: string }> = {
+    MULTIPLE_IRR: {
+      ar: 'التدفقات النقدية تحتوي على تغيّر إشارة متعدد — قد يوجد أكثر من معدل عائد داخلي. القيمة المعروضة هي أول جذر متحقق (NPV(IRR)≈0).',
+      en: 'The cash-flow series has multiple sign changes — several IRRs may exist. The displayed value is the first verified root (NPV(IRR)≈0).',
+    },
+    IRR_NOT_CONVERGED: {
+      ar: 'لم يُعثر على معدل عائد داخلي متحقق في المجال [-99.99%، 1000%] — قد تكون المشروع غير مجدية أو التدفقات غير قياسية.',
+      en: 'No verified IRR found within [-99.99%, 1000%] — the project may be non-viable or the flows non-conventional.',
+    },
+    EQUITY_IRR_NOT_CONVERGED: {
+      ar: 'لم يُعثر على معدل عائد داخلي متحقق لتدفق الملكية في المجال المسموح.',
+      en: 'No verified equity IRR found within the allowed range.',
+    },
+  };
+  const activeWarnings = indicators.warnings
+    .map((code) => warningTexts[code]?.[locale === 'ar' ? 'ar' : 'en'])
+    .filter(Boolean) as string[];
 
   // تحضير بيانات الرسوم
   const barData = yearsData.map((y) => ({
@@ -124,13 +144,20 @@ export function ResultsSection() {
           label={t('ecoNPV')}
           value={formatCurrency(indicators.npv, displayCurrency, locale)}
           color={indicators.npv >= 0 ? 'emerald' : 'destructive'}
-          hint={`${Number(eco.discountRate) || 10}%`}
+          hint={`${numOr(eco.discountRate, 10)}%`}
         />
         <IndicatorCard
           icon={<Percent className="size-5" />}
           label={t('ecoIRR')}
           value={indicators.irr !== null ? `${indicators.irr.toFixed(2)}%` : '—'}
-          color={indicators.irr !== null && indicators.irr > (Number(eco.discountRate) || 10) ? 'emerald' : 'destructive'}
+          color={indicators.irr !== null && indicators.irr > (numOr(eco.discountRate, 10)) ? 'emerald' : 'destructive'}
+        />
+        <IndicatorCard
+          icon={<Target className="size-5" />}
+          label={locale === 'ar' ? 'NPV الملكية (بعد التمويل)' : 'Equity NPV (levered)'}
+          value={formatCurrency(indicators.equityNpv, displayCurrency, locale)}
+          color={indicators.equityNpv >= 0 ? 'emerald' : 'destructive'}
+          hint={locale === 'ar' ? 'بعد خدمة الدين والضريبة' : 'after debt service & tax'}
         />
         <IndicatorCard
           icon={<Clock className="size-5" />}
@@ -165,6 +192,20 @@ export function ResultsSection() {
         />
       </div>
 
+      {/* تحذيرات المحرك: تعدد جذور IRR / عدم التقارب */}
+      {activeWarnings.length > 0 && (
+        <Card className="p-3 border-amber-500/40 bg-amber-500/5">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="size-4 text-amber-600 mt-0.5 shrink-0" />
+            <div className="space-y-1">
+              {activeWarnings.map((w, i) => (
+                <p key={i} className="text-xs text-amber-700 dark:text-amber-400">{w}</p>
+              ))}
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* المؤشرات المتقدمة */}
       <ChartCard title={t('advancedIndicators')}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -172,7 +213,7 @@ export function ResultsSection() {
             icon={<Activity className="size-5" />}
             label={t('mirr')}
             value={indicators.mirr !== null ? `${indicators.mirr.toFixed(2)}%` : '—'}
-            color={indicators.mirr !== null && indicators.mirr > (Number(eco.discountRate) || 10) ? 'emerald' : 'destructive'}
+            color={indicators.mirr !== null && indicators.mirr > (numOr(eco.discountRate, 10)) ? 'emerald' : 'destructive'}
           />
           <IndicatorCard
             icon={<Clock className="size-5" />}
@@ -429,8 +470,8 @@ export function ResultsSection() {
           </p>
           <p>
             {locale === 'ar'
-              ? `تشير المؤشرات الاقتصادية إلى أن صافي القيمة الحالية (NPV) عند معدل خصم ${Number(eco.discountRate) || 10}% يبلغ ${formatCurrency(indicators.npv, displayCurrency, locale)}، `
-              : `Economic indicators show that the Net Present Value (NPV) at a discount rate of ${Number(eco.discountRate) || 10}% is ${formatCurrency(indicators.npv, displayCurrency, locale)}, `}
+              ? `تشير المؤشرات الاقتصادية إلى أن صافي القيمة الحالية (NPV) عند معدل خصم ${numOr(eco.discountRate, 10)}% يبلغ ${formatCurrency(indicators.npv, displayCurrency, locale)}، `
+              : `Economic indicators show that the Net Present Value (NPV) at a discount rate of ${numOr(eco.discountRate, 10)}% is ${formatCurrency(indicators.npv, displayCurrency, locale)}, `}
             {indicators.irr !== null
               ? (locale === 'ar'
                 ? `ومعدل العائد الداخلي (IRR) ${indicators.irr.toFixed(2)}%، `
@@ -462,14 +503,14 @@ export function ResultsSection() {
             : 'Impact of changes in revenues and costs on NPV:'}
         </p>
         <ResponsiveContainer width="100%" height={250}>
-          <BarChart data={buildSensitivityData(indicators, Number(eco.discountRate) || 10, cur.rateToYER)} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
+          <BarChart data={buildSensitivityData(indicators, numOr(eco.discountRate, 10), cur.rateToYER)} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
             <XAxis dataKey="scenario" fontSize={11} />
             <YAxis fontSize={11} tickFormatter={(v) => new Intl.NumberFormat(locale === 'ar' ? 'ar' : 'en', { notation: 'compact' }).format(v / cur.rateToYER)} />
             <Tooltip formatter={(v: number) => formatCurrency(v, displayCurrency, locale)} />
             <Legend />
             <Bar dataKey="npv" name={t('ecoNPV')} radius={[4, 4, 0, 0]}>
-              {buildSensitivityData(indicators, Number(eco.discountRate) || 10, cur.rateToYER).map((entry, i) => (
+              {buildSensitivityData(indicators, numOr(eco.discountRate, 10), cur.rateToYER).map((entry, i) => (
                 <Cell key={i} fill={entry.npv >= 0 ? '#10b981' : '#ef4444'} />
               ))}
             </Bar>
@@ -487,10 +528,10 @@ export function ResultsSection() {
             note={locale === 'ar' ? (indicators.npv > 0 ? 'القيمة الحالية موجبة - المشروع يحقق عائداً يفوق معدل الخصم' : 'القيمة الحالية سالبة - يجب مراجعة الإيرادات والتكاليف') : ''}
           />
           <RecommendationRow
-            type={indicators.irr === null ? 'neutral' : indicators.irr > (Number(eco.discountRate) || 10) ? 'positive' : 'negative'}
+            type={indicators.irr === null ? 'neutral' : indicators.irr > (numOr(eco.discountRate, 10)) ? 'positive' : 'negative'}
             label={t('ecoIRR')}
             value={indicators.irr !== null ? `${indicators.irr.toFixed(2)}%` : '—'}
-            note={locale === 'ar' ? (indicators.irr !== null && indicators.irr > (Number(eco.discountRate) || 10) ? `IRR يفوق معدل الخصم ${Number(eco.discountRate) || 10}%` : 'IRR أقل من معدل الخصم') : ''}
+            note={locale === 'ar' ? (indicators.irr !== null && indicators.irr > (numOr(eco.discountRate, 10)) ? `IRR يفوق معدل الخصم ${numOr(eco.discountRate, 10)}%` : 'IRR أقل من معدل الخصم') : ''}
           />
           <RecommendationRow
             type={indicators.paybackPeriod !== null && indicators.paybackPeriod <= (yearsData.length || 5) ? 'positive' : 'neutral'}

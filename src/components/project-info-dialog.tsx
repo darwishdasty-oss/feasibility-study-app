@@ -12,7 +12,7 @@ import { useAppStore } from '@/store/app-store';
 import { useProject } from '@/hooks/use-projects';
 import { useTranslation } from '@/hooks/use-translation';
 import { formatCurrency } from '@/lib/currencies';
-import { calculateIndicators } from '@/lib/calculations';
+import { calculateIndicators, numOr } from '@/lib/calculations';
 import {
   Info, MapPin, Calendar, User, DollarSign, TrendingUp, TrendingDown,
   FileText, Users, Leaf, Scale, ShoppingBag, Wrench, Wallet, BarChart3,
@@ -56,7 +56,7 @@ export function ProjectInfoDialog({ open, onOpenChange }: { open: boolean; onOpe
     interestRate: Number(fin.interestRate) || 0,
     loanPeriod: Number(fin.loanPeriod) || 0,
     yearsData,
-    discountRate: Number(eco.discountRate) || 10,
+    discountRate: numOr(eco.discountRate, 10),
   });
 
   const fmt = (v: number) => formatCurrency(v, displayCurrency, locale);
@@ -112,7 +112,7 @@ export function ProjectInfoDialog({ open, onOpenChange }: { open: boolean; onOpe
         {/* المؤشرات المالية */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           <MiniStat label="NPV" value={fmt(indicators.npv)} positive={indicators.npv >= 0} />
-          <MiniStat label="IRR" value={indicators.irr !== null ? `${indicators.irr.toFixed(1)}%` : '—'} positive={indicators.irr !== null && indicators.irr > (Number(eco.discountRate) || 10)} />
+          <MiniStat label="IRR" value={indicators.irr !== null ? `${indicators.irr.toFixed(1)}%` : '—'} positive={indicators.irr !== null && indicators.irr > (numOr(eco.discountRate, 10))} />
           <MiniStat label="ROI" value={`${indicators.roi.toFixed(0)}%`} positive={indicators.roi >= 0} />
           <MiniStat label={locale === 'ar' ? 'استرداد' : 'Payback'} value={indicators.paybackPeriod !== null ? `${indicators.paybackPeriod.toFixed(1)} ${locale === 'ar' ? 'سنة' : 'yr'}` : '—'} />
         </div>
@@ -159,7 +159,7 @@ export function ProjectInfoDialog({ open, onOpenChange }: { open: boolean; onOpe
           </div>
           <div className="p-2 rounded bg-secondary/30">
             <span className="text-muted-foreground">{locale === 'ar' ? 'معدل الخصم' : 'Discount Rate'}: </span>
-            <span className="font-bold">{eco.discountRate || 10}%</span>
+            <span className="font-bold">{numOr(eco.discountRate, 10)}%</span>
           </div>
         </div>
       </DialogContent>

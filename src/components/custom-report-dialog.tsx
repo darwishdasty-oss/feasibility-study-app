@@ -17,6 +17,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useToast } from '@/hooks/use-toast';
 import { FileText, Download, Image as ImageIcon, Palette, Loader2 } from 'lucide-react';
 import { formatCurrency, CURRENCIES, type CurrencyCode } from '@/lib/currencies';
+import { numOr } from '@/lib/calculations';
 
 const SECTIONS = [
   { key: 'cover', ar: 'صفحة الغلاف', en: 'Cover Page' },
@@ -288,7 +289,7 @@ function buildReportHTML(project: any, opts: {
         <tr><td style="padding: 8px; border: 1px solid #ddd; background: #f9f9f9;"><b>${opts.locale === 'ar' ? 'إجمالي الإيرادات' : 'Total Revenues'}</b></td><td style="padding: 8px; border: 1px solid #ddd;">${fmt(totalRev)}</td></tr>
         <tr><td style="padding: 8px; border: 1px solid #ddd; background: #f9f9f9;"><b>${opts.locale === 'ar' ? 'إجمالي التكاليف' : 'Total Costs'}</b></td><td style="padding: 8px; border: 1px solid #ddd;">${fmt(totalCost)}</td></tr>
         <tr><td style="padding: 8px; border: 1px solid #ddd; background: #f9f9f9;"><b>${opts.locale === 'ar' ? 'صافي الربح' : 'Net Profit'}</b></td><td style="padding: 8px; border: 1px solid #ddd;">${fmt(totalRev - totalCost)}</td></tr>
-        <tr><td style="padding: 8px; border: 1px solid #ddd; background: #f9f9f9;"><b>${opts.locale === 'ar' ? 'معدل الخصم' : 'Discount Rate'}</b></td><td style="padding: 8px; border: 1px solid #ddd;">${eco.discountRate || 10}%</td></tr>
+        <tr><td style="padding: 8px; border: 1px solid #ddd; background: #f9f9f9;"><b>${opts.locale === 'ar' ? 'معدل الخصم' : 'Discount Rate'}</b></td><td style="padding: 8px; border: 1px solid #ddd;">${numOr(eco.discountRate, 10)}%</td></tr>
       </table>`);
   }
 

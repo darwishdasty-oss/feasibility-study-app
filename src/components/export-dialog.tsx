@@ -12,6 +12,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useToast } from '@/hooks/use-toast';
 import { FileText, FileSpreadsheet, FileJson, Printer, Loader2, FileType, Presentation } from 'lucide-react';
 import { formatCurrency, convertFromYER, CURRENCIES } from '@/lib/currencies';
+import { numOr } from '@/lib/calculations';
 
 type ExportFormat = 'pdf' | 'excel' | 'json' | 'print' | 'word' | 'pptx';
 
@@ -266,7 +267,7 @@ function buildWordHTML(project: any, displayCurrency: string, locale: 'ar' | 'en
       <tr><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};background:${theme.light};font-weight:bold;'>${locale === 'ar' ? 'إجمالي الإيرادات' : 'Total Revenues'}</td><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};'>${formatValue(totalRev, displayCurrency, locale)}</td></tr>
       <tr><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};background:${theme.light};font-weight:bold;'>${locale === 'ar' ? 'إجمالي التكاليف' : 'Total Costs'}</td><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};'>${formatValue(totalCost, displayCurrency, locale)}</td></tr>
       <tr style='background:${netProfit >= 0 ? '#dcfce7' : '#fee2e2'};'><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};font-weight:bold;'>${locale === 'ar' ? 'صافي الربح' : 'Net Profit'}</td><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};font-weight:bold;color:${netProfit >= 0 ? '#16a34a' : '#dc2626'};'>${formatValue(netProfit, displayCurrency, locale)}</td></tr>
-      <tr><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};background:${theme.light};font-weight:bold;'>${locale === 'ar' ? 'معدل الخصم' : 'Discount Rate'}</td><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};'>${eco.discountRate || 10}%</td></tr>
+      <tr><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};background:${theme.light};font-weight:bold;'>${locale === 'ar' ? 'معدل الخصم' : 'Discount Rate'}</td><td style='padding:6pt 10pt;border:1pt solid ${theme.primary};'>${numOr(eco.discountRate, 10)}%</td></tr>
     </table>
 
     <h3 style='color:${theme.dark};margin-top:18pt;'>${locale === 'ar' ? 'التوصيات' : 'Recommendations'}</h3>

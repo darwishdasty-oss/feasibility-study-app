@@ -5,10 +5,14 @@
 // Pure TypeScript — no external deps. Run with: bun test
 // ============================================================
 import { describe, test, expect } from 'bun:test';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
   calculateNPV,
   calculateIRR,
+  calculateIRRDetailed,
+  countSignChanges,
   calculatePayback,
   calculateROI,
   calculatePI,
@@ -17,6 +21,7 @@ import {
   calculateWACC,
   calcNetCashFlow,
   calculateIndicators,
+  numOr,
 } from '../src/lib/calculations';
 
 import {
@@ -94,8 +99,9 @@ describe('calculatePayback', () => {
 });
 
 describe('calculateROI / calculatePI', () => {
-  test('ROI percent', () => {
-    expect(calculateROI(60, 100)).toBe(60);
+  test('ROI percent nets the initial investment (R3#1): (60-100)/100 = -40', () => {
+    expect(calculateROI(60, 100)).toBe(-40);
+    expect(calculateROI(150, 100)).toBe(50);
     expect(calculateROI(60, 0)).toBe(0);
   });
 
@@ -173,9 +179,9 @@ describe('calculateIndicators — integration', () => {
     expect(viable.paybackPeriod as number).toBeCloseTo(2.0, 4);
   });
 
-  test('ROI = totalNetProfit/investment', () => {
+  test('ROI = (totalNetProfit - investment)/investment (R3#1)', () => {
     expect(viable.totalNetProfit).toBe(1500);
-    expect(viable.roi).toBe(150);
+    expect(viable.roi).toBe(50); // (1500-1000)/1000 — was 150% before the fix
     expect(viable.averageAnnualProfit).toBe(500);
   });
 
@@ -384,11 +390,11 @@ describe('runMonteCarlo', () => {
     expect(res.probNPVPositive).toBeLessThanOrEqual(1);
   });
 
-  test('distribution has 20 bins within iteration bounds', () => {
+  test('distribution has 20 bins and counts ALL iterations (last bin inclusive, R2#12)', () => {
     const res = runMonteCarlo({ ...baseInputs, revenueVolatility: 0.2, costVolatility: 0.1, iterations: 1000 });
     expect(res.distribution.length).toBe(20);
     const total = res.distribution.reduce((s, b) => s + b.count, 0);
-    expect(total).toBeLessThanOrEqual(1000); // max value excluded by v < binEnd
+    expect(total).toBe(1000); // the maximum value is no longer dropped
   });
 
   test('sample paths start at -investment and capped at 50', () => {
@@ -403,5 +409,329 @@ describe('runMonteCarlo', () => {
   test('statistical mean stays near analytic base case (loose band)', () => {
     const res = runMonteCarlo({ ...baseInputs, revenueVolatility: 0.2, costVolatility: 0.1, iterations: 2000 });
     expect(Math.abs(res.npvMean - 243.426)).toBeLessThan(150);
+  });
+
+  test('same seed reproduces identical results bit-for-bit (R2#12)', () => {
+    const a = runMonteCarlo({ ...baseInputs, revenueVolatility: 0.2, costVolatility: 0.1, iterations: 500, seed: 42 });
+    const b = runMonteCarlo({ ...baseInputs, revenueVolatility: 0.2, costVolatility: 0.1, iterations: 500, seed: 42 });
+    expect(a.npvMean).toBe(b.npvMean);
+    expect(a.npvStd).toBe(b.npvStd);
+    expect(a.npvMin).toBe(b.npvMin);
+    expect(a.npvMax).toBe(b.npvMax);
+    expect(a.npvP5).toBe(b.npvP5);
+    expect(a.npvP95).toBe(b.npvP95);
+    expect(a.probNPVPositive).toBe(b.probNPVPositive);
+  });
+
+  test('different seeds draw different samples', () => {
+    const a = runMonteCarlo({ ...baseInputs, revenueVolatility: 0.2, costVolatility: 0.1, iterations: 500, seed: 42 });
+    const c = runMonteCarlo({ ...baseInputs, revenueVolatility: 0.2, costVolatility: 0.1, iterations: 500, seed: 7 });
+    expect(a.npvMean).not.toBe(c.npvMean);
+  });
+
+  test('no seed → still runs (Math.random path preserved)', () => {
+    const res = runMonteCarlo({ ...baseInputs, revenueVolatility: 0.2, costVolatility: 0.1, iterations: 200 });
+    expect(Number.isFinite(res.npvMean)).toBe(true);
+    expect(res.distribution.reduce((s, b) => s + b.count, 0)).toBe(200);
+  });
+
+  test('zero volatility → single degenerate bin holding every trial', () => {
+    const res = runMonteCarlo({ ...baseInputs, revenueVolatility: 0, costVolatility: 0, iterations: 500 });
+    expect(res.distribution.length).toBe(1);
+    expect(res.distribution[0].count).toBe(500);
+    expect(res.distribution[0].npv).toBeCloseTo(res.npvMin, 6);
+  });
+});
+
+// ============================================================
+// 4) v1.1.0 review fixes — IRR convergence & warnings (R2#5)
+// ============================================================
+describe('calculateIRRDetailed — convergence, bracketing, warnings (R2#5)', () => {
+  test('reviewer case [-1000, 6, -37.3]: no verified root → null (was 11,162%)', () => {
+    const res = calculateIRRDetailed([-1000, 6, -37.3]);
+    expect(res.rate).toBeNull();
+    expect(res.converged).toBe(false);
+    expect(res.method).toBe('none');
+    expect(res.signChanges).toBe(2);
+    expect(res.multipleRootsWarning).toBe(true);
+    expect(calculateIRR([-1000, 6, -37.3])).toBeNull();
+  });
+
+  test('multiple roots [-100, 230, -132] → verified 10% + warning flag', () => {
+    const res = calculateIRRDetailed([-100, 230, -132]);
+    expect(res.rate).toBeCloseTo(10, 6);
+    expect(res.converged).toBe(true);
+    expect(res.multipleRootsWarning).toBe(true);
+    expect(calculateNPV([-100, 230, -132], res.rate as number)).toBeCloseTo(0, 8);
+  });
+
+  test('loss-making project: negative IRR found and verified via bracketing', () => {
+    const flows = [-1000, 100, 100, 100, 100, 100];
+    const res = calculateIRRDetailed(flows);
+    expect(res.rate).not.toBeNull();
+    expect(res.rate as number).toBeLessThan(0);
+    expect(res.converged).toBe(true);
+    expect(calculateNPV(flows, res.rate as number)).toBeCloseTo(0, 6);
+  });
+
+  test('stress: every returned rate satisfies |NPV(IRR)| ≈ 0 (200 seeded flows)', () => {
+    let s = 123456789;
+    const rand = () => {
+      s = (s * 1103515245 + 12345) % 2147483648;
+      return s / 2147483648;
+    };
+    let rootsFound = 0;
+    for (let k = 0; k < 200; k++) {
+      const n = 3 + Math.floor(rand() * 6);
+      const flows: number[] = [-500 - rand() * 1500];
+      for (let t = 0; t < n; t++) flows.push(rand() * 1400 - 200);
+      const res = calculateIRRDetailed(flows);
+      if (res.rate !== null) {
+        rootsFound++;
+        expect(res.converged).toBe(true);
+        const scale = Math.max(1, ...flows.map((v) => Math.abs(v)));
+        expect(Math.abs(calculateNPV(flows, res.rate))).toBeLessThan(2e-6 * scale);
+      }
+    }
+    expect(rootsFound).toBeGreaterThan(0);
+  });
+
+  test('countSignChanges ignores zeros (Norstrom precondition)', () => {
+    expect(countSignChanges([-1, 0, 2, 0, -3])).toBe(2);
+    expect(countSignChanges([-1, -2, 3])).toBe(1);
+    expect(countSignChanges([1, 2, 3])).toBe(0);
+    expect(countSignChanges([-1000, 6, -37.3])).toBe(2);
+  });
+});
+
+// ============================================================
+// 5) v1.1.0 review fixes — zero discount rate (R2#4)
+// ============================================================
+describe('calculateIndicators — zero discount rate honoured (R2#4)', () => {
+  const flows3x500 = [
+    { year: 1, revenues: 500, costs: 0 },
+    { year: 2, revenues: 500, costs: 0 },
+    { year: 3, revenues: 500, costs: 0 },
+  ];
+
+  test('reviewer case: investment 1000, 3×500 at 0% → NPV = 500 (was 243.43)', () => {
+    const z = calculateIndicators({ initialInvestment: 1000, discountRate: 0, yearsData: flows3x500 });
+    expect(z.npv).toBeCloseTo(500, 6);
+    expect(z.isViable).toBe(true);
+    expect(z.equityNpv).toBeCloseTo(500, 6);
+  });
+
+  test('missing discount rate still defaults to 10%', () => {
+    const d = calculateIndicators({ initialInvestment: 1000, yearsData: flows3x500 });
+    expect(d.npv).toBeCloseTo(243.426, 2);
+  });
+});
+
+// ============================================================
+// 6) v1.1.0 review fixes — equity view: loans & taxes (R2#6)
+// ============================================================
+describe('calculateIndicators — equity view: loans & taxes (R2#6)', () => {
+  const flows3x500 = [
+    { year: 1, revenues: 500, costs: 0 },
+    { year: 2, revenues: 500, costs: 0 },
+    { year: 3, revenues: 500, costs: 0 },
+  ];
+
+  test('no loan, no tax → equity view identical to project view', () => {
+    const p = calculateIndicators({ initialInvestment: 1000, discountRate: 10, yearsData: flows3x500 });
+    expect(p.equityNpv).toBeCloseTo(p.npv, 9);
+    expect(p.equityIrr).toBeCloseTo(p.irr as number, 6);
+    expect(p.totalDebtService).toBe(0);
+    expect(p.totalInterestPaid).toBe(0);
+    expect(p.totalTaxPaid).toBe(0);
+  });
+
+  test('reviewer case: loan 800 @30% for 3y now moves the equity view', () => {
+    const L = calculateIndicators({
+      initialInvestment: 1000, loans: 800, interestRate: 30, loanPeriod: 3,
+      discountRate: 10, yearsData: flows3x500,
+    });
+    expect(L.npv).toBeCloseTo(243.43, 1);            // project view stays unlevered by design
+    expect(L.equityNpv).toBeCloseTo(29.95, 1);       // levered view reflects financing cost
+    expect(L.equityNpv).toBeLessThan(L.npv);
+    expect(L.equityCashFlows[0]).toBeCloseTo(-200, 6); // equity share at t0 = 1000 - 800
+    expect(L.totalDebtService).toBeGreaterThan(800);   // principal + 30% interest
+    expect(L.totalInterestPaid).toBeCloseTo(422.61, 1);
+    expect(L.equityIrr as number).toBeLessThan(L.irr as number);
+    expect(L.warnings.length).toBe(0);
+  });
+
+  test('income tax 15% enters the equity cash flows', () => {
+    const T = calculateIndicators({ initialInvestment: 1000, taxRate: 15, discountRate: 10, yearsData: flows3x500 });
+    expect(T.totalTaxPaid).toBeCloseTo(225, 6);      // 15% × (500 × 3)
+    expect(T.equityNpv).toBeCloseTo(56.91, 1);
+    expect(T.equityNpv).toBeLessThan(T.npv);
+    expect(T.equityCashFlows[2]).toBeCloseTo(500 - 75, 6); // year 2: 500 - 75 tax
+  });
+
+  test('loan with explicitly 0% interest keeps interest at zero (no silent 5%)', () => {
+    const Z = calculateIndicators({
+      initialInvestment: 1000, loans: 600, interestRate: 0, loanPeriod: 2,
+      discountRate: 10, yearsData: flows3x500,
+    });
+    expect(Z.totalInterestPaid).toBe(0);
+    expect(Z.totalDebtService).toBeCloseTo(600, 6);  // principal only
+    expect(Z.equityCashFlows[0]).toBeCloseTo(-400, 6);
+  });
+});
+
+// ============================================================
+// 7) v1.1.0 review fixes — negative-NPV robustness (R3#5)
+// ============================================================
+describe('negative-NPV project robustness (R3#5)', () => {
+  const bad = calculateIndicators({
+    initialInvestment: 1000, discountRate: 10,
+    yearsData: [
+      { year: 1, revenues: 100, costs: 0 },
+      { year: 2, revenues: 100, costs: 0 },
+      { year: 3, revenues: 100, costs: 0 },
+      { year: 4, revenues: 100, costs: 0 },
+      { year: 5, revenues: 100, costs: 0 },
+    ],
+  });
+
+  test('NPV negative, PI < 1, viability false', () => {
+    expect(bad.npv).toBeCloseTo(-620.92, 1);
+    expect(bad.profitabilityIndex).toBeLessThan(1);
+    expect(bad.isViable).toBe(false);
+  });
+
+  test('payback never reached → null in simple and discounted views', () => {
+    expect(bad.paybackPeriod).toBeNull();
+    expect(bad.discountedPaybackPeriod).toBeNull();
+  });
+
+  test('negative IRR is found, verified and below the discount rate', () => {
+    expect(bad.irr).not.toBeNull();
+    expect(bad.irr as number).toBeCloseTo(-19.40, 1);
+    expect(bad.irr as number).toBeLessThan(10);
+    expect(bad.irrConverged).toBe(true);
+    expect(calculateNPV(bad.netCashFlows, bad.irr as number)).toBeCloseTo(0, 5);
+  });
+
+  test('ROI of a never-recovering project is negative', () => {
+    // totalNetProfit = 500, investment = 1000 → (500-1000)/1000 = -50%
+    expect(bad.totalNetProfit).toBe(500);
+    expect(bad.roi).toBe(-50);
+  });
+});
+
+// ============================================================
+// 8) Cross-verification against the independent Python reference
+//    (R2#7: recompute script in repo — R1#3: external verification)
+// ============================================================
+describe('cross-verification vs independent Python reference (R2#7 + R1#3)', () => {
+  const refPath = new URL('../verification/reference_outputs.json', import.meta.url).pathname;
+  let ref: {
+    meta: { generator: string };
+    cases: Array<{
+      name: string;
+      cashFlows: number[];
+      discountRate: number;
+      financeRate: number;
+      reinvestRate: number;
+      roiProfit: number | null;
+      roiInvestment: number | null;
+      expected: {
+        npv: number | null;
+        irr: number | null;
+        payback: number | null;
+        mirr: number | null;
+        roi: number | null;
+      };
+    }>;
+  } | null = null;
+  try {
+    ref = JSON.parse(readFileSync(refPath, 'utf8'));
+  } catch {
+    ref = null;
+  }
+
+  test('reference_outputs.json exists with >= 8 cases', () => {
+    expect(ref).not.toBeNull();
+    expect(ref!.cases.length).toBeGreaterThanOrEqual(8);
+  });
+
+  test('TS engines match the independent Python reference on every case', () => {
+    expect(ref).not.toBeNull();
+    for (const c of ref!.cases) {
+      const flows = c.cashFlows;
+      if (c.expected.npv !== null) {
+        expect(calculateNPV(flows, c.discountRate)).toBeCloseTo(c.expected.npv, 4);
+      }
+      if (c.expected.irr !== null) {
+        const irr = calculateIRR(flows);
+        expect(irr).not.toBeNull();
+        expect(irr as number).toBeCloseTo(c.expected.irr, 3);
+        expect(Math.abs(calculateNPV(flows, irr as number))).toBeLessThan(1e-3);
+      } else {
+        expect(calculateIRR(flows)).toBeNull();
+      }
+      if (c.expected.payback !== null) {
+        expect(calculatePayback(flows)).toBeCloseTo(c.expected.payback, 4);
+      } else {
+        expect(calculatePayback(flows)).toBeNull();
+      }
+      if (c.expected.mirr !== null) {
+        expect(calculateMIRR(flows, c.financeRate, c.reinvestRate)).toBeCloseTo(c.expected.mirr, 4);
+      }
+      if (c.expected.roi !== null && c.roiInvestment) {
+        expect(calculateROI(c.roiProfit as number, c.roiInvestment)).toBeCloseTo(c.expected.roi, 4);
+      }
+    }
+  });
+});
+
+// ============================================================
+// 5) Caller-level zero-rate guard (R2#4)
+//    calculateIndicators honours discountRate = 0 via numOr(),
+//    but the bug can re-enter through call sites that coerce
+//    with `Number(x) || 10` (0 is falsy → silently becomes 10%).
+//    This guard fails the build if that pattern returns to src/.
+// ============================================================
+function walkSrc(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    const s = statSync(p);
+    if (s.isDirectory()) out.push(...walkSrc(p));
+    else if (/\.(ts|tsx)$/.test(name)) out.push(p);
+  }
+  return out;
+}
+
+describe('caller-level zero-rate guard (R2#4)', () => {
+  test('no src file coerces discountRate with || 10 / || 12 (would silence 0%)', () => {
+    const offenders: string[] = [];
+    const badPatterns: RegExp[] = [
+      /discountRate\)\s*\|\|\s*(?:10|12|0\.1)/, // Number(eco.discountRate) || 10
+      /discountRate\s*\|\|\s*(?:10|12|0\.1)/,   // eco.discountRate || 10 (bare)
+      /discountRate'\]\s*\|\|/,                 // row['discountRate'] || … (must use ??)
+    ];
+    for (const f of walkSrc(join(process.cwd(), 'src'))) {
+      const text = readFileSync(f, 'utf8');
+      for (const re of badPatterns) {
+        if (re.test(text)) {
+          offenders.push(`${f} :: ${re}`);
+          break;
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  test('numOr is exported and honours 0 / rejects non-finite', () => {
+    expect(numOr(0, 10)).toBe(0);
+    expect(numOr('0', 10)).toBe(0);
+    expect(numOr(undefined, 10)).toBe(10);
+    expect(numOr(null, 10)).toBe(10);
+    expect(numOr(NaN, 10)).toBe(10);
+    expect(numOr('', 10)).toBe(10);
+    expect(numOr('2.5', 10)).toBe(2.5);
   });
 });

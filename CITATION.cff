@@ -5,9 +5,18 @@ authors:
   - family-names: Hebah
     given-names: Abbas Ahmed Mohammed
     orcid: "https://orcid.org/0009-0000-5689-2157"
-version: v1.0.0
-date-released: "2026-10-17"
-doi: 10.5281/zenodo.23430653
+version: v1.1.0
+date-released: "2026-12-23"
+# Concept DOI resolves to the latest version record (v1.1.0); the version-specific
+# DOI is minted automatically by Zenodo when the GitHub Release v1.1.0 is published.
+doi: 10.5281/zenodo.23430652
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.23430652
+    description: Concept DOI (all versions)
+  - type: doi
+    value: 10.5281/zenodo.23430653
+    description: Version 1.0.0
 license: MIT
 repository-code: "https://github.com/darwishdasty-oss/feasibility-study-app"
 abstract: "An Arabic-first, open-source web application for comprehensive economic feasibility studies integrating NPV, IRR, MIRR, WACC, Monte Carlo simulation, and sensitivity analysis with Yemen reference datasets."

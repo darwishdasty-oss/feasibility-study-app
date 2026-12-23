@@ -23,7 +23,7 @@ export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChang
             <p className="text-sm text-muted-foreground mt-1">{t('appSubtitle')}</p>
           </div>
           <div className="text-xs text-muted-foreground">
-            {locale === 'ar' ? 'الإصدار 1.0.0' : 'Version 1.0.0'}
+            {locale === 'ar' ? 'الإصدار 1.1.0' : 'Version 1.1.0'}
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="flex items-center gap-2 p-2 rounded-md bg-secondary/50">

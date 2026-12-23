@@ -1,0 +1,231 @@
+{
+  "meta": {
+    "generator": "verification/recompute_indicators.py",
+    "generated": "2026-12-23T06:59:18+00:00",
+    "method": "independent pure-Python bisection IRR (Newton-free), verified against published values via --self-test",
+    "consumedBy": "tests/financial-engines.test.ts (cross-verification describe block)",
+    "irrUnits": "percent",
+    "toleranceNote": "TS tests compare with toBeCloseTo(..., 3-4 decimals)"
+  },
+  "cases": [
+    {
+      "name": "textbook_npv_10pct",
+      "cashFlows": [
+        -100,
+        60,
+        60
+      ],
+      "discountRate": 10.0,
+      "financeRate": 10.0,
+      "reinvestRate": 10.0,
+      "roiProfit": null,
+      "roiInvestment": null,
+      "publishedRef": "NPV(10%) = 4.132231 (analytic)",
+      "expected": {
+        "npv": 4.132231404958667,
+        "irr": 13.066238632755278,
+        "payback": 1.6666666666666665,
+        "mirr": 12.249721603218244,
+        "roi": null
+      }
+    },
+    {
+      "name": "textbook_irr_exact_10pct",
+      "cashFlows": [
+        -100,
+        110
+      ],
+      "discountRate": 10.0,
+      "financeRate": 0.0,
+      "reinvestRate": 0.0,
+      "roiProfit": null,
+      "roiInvestment": null,
+      "publishedRef": "IRR = 10% exactly (analytic)",
+      "expected": {
+        "npv": -1.4210854715202004e-14,
+        "irr": 10.000000011723756,
+        "payback": 0.9090909090909091,
+        "mirr": 10.000000000000009,
+        "roi": null
+      }
+    },
+    {
+      "name": "excel_irr_doc_5flows",
+      "cashFlows": [
+        -70000,
+        12000,
+        15000,
+        18000,
+        21000
+      ],
+      "discountRate": 10.0,
+      "financeRate": 10.0,
+      "reinvestRate": 12.0,
+      "roiProfit": null,
+      "roiInvestment": null,
+      "publishedRef": "IRR = -2.1245% (Microsoft Excel IRR documentation example)",
+      "expected": {
+        "npv": -18827.265897138182,
+        "irr": -2.1244848238412133,
+        "payback": null,
+        "mirr": 2.356506826771332,
+        "roi": null
+      }
+    },
+    {
+      "name": "excel_numpyfin_irr_doc",
+      "cashFlows": [
+        -70000,
+        12000,
+        15000,
+        18000,
+        21000,
+        26000
+      ],
+      "discountRate": 10.0,
+      "financeRate": 10.0,
+      "reinvestRate": 12.0,
+      "roiProfit": null,
+      "roiInvestment": null,
+      "publishedRef": "IRR = 8.6631% (Microsoft Excel IRR documentation, 6-period extension)",
+      "expected": {
+        "npv": -2683.311497600156,
+        "irr": 8.663094806881075,
+        "payback": 4.153846153846154,
+        "mirr": 9.866910733715017,
+        "roi": null
+      }
+    },
+    {
+      "name": "reviewer_pathological_no_root",
+      "cashFlows": [
+        -1000,
+        6,
+        -37.3
+      ],
+      "discountRate": 10.0,
+      "financeRate": 10.0,
+      "reinvestRate": 10.0,
+      "roiProfit": null,
+      "roiInvestment": null,
+      "publishedRef": "NPV < 0 everywhere -> no real IRR (SOFTX review R2#5)",
+      "expected": {
+        "npv": -1025.3719008264463,
+        "irr": null,
+        "payback": null,
+        "mirr": -91.99835661872572,
+        "roi": null
+      }
+    },
+    {
+      "name": "negative_npv_project",
+      "cashFlows": [
+        -1000,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "discountRate": 10.0,
+      "financeRate": 10.0,
+      "reinvestRate": 10.0,
+      "roiProfit": 500.0,
+      "roiInvestment": 1000.0,
+      "publishedRef": "loss-making project (SOFTX review R3#5)",
+      "expected": {
+        "npv": -620.9213230591553,
+        "irr": -19.40185202048969,
+        "payback": null,
+        "mirr": -9.397838998491059,
+        "roi": -50.0
+      }
+    },
+    {
+      "name": "multiple_irr_roots",
+      "cashFlows": [
+        -100,
+        230,
+        -132
+      ],
+      "discountRate": 10.0,
+      "financeRate": 10.0,
+      "reinvestRate": 10.0,
+      "roiProfit": null,
+      "roiInvestment": null,
+      "publishedRef": "roots at 10% and 20% (Norstrom: 2 sign changes)",
+      "expected": {
+        "npv": -1.4210854715202004e-14,
+        "irr": 10.000000142852784,
+        "payback": 0.43478260869565216,
+        "mirr": 10.000000000000009,
+        "roi": null
+      }
+    },
+    {
+      "name": "zero_discount_rate",
+      "cashFlows": [
+        -1000,
+        500,
+        500,
+        500
+      ],
+      "discountRate": 0.0,
+      "financeRate": 10.0,
+      "reinvestRate": 10.0,
+      "roiProfit": null,
+      "roiInvestment": null,
+      "publishedRef": "NPV(0%) = simple sum = 1500 (SOFTX review R2#4)",
+      "expected": {
+        "npv": 500.0,
+        "irr": 23.37519285868336,
+        "payback": 2.0,
+        "mirr": 18.285814860293502,
+        "roi": null
+      }
+    },
+    {
+      "name": "project_fixture_viable",
+      "cashFlows": [
+        -1000,
+        500,
+        500,
+        500
+      ],
+      "discountRate": 10.0,
+      "financeRate": 10.0,
+      "reinvestRate": 10.0,
+      "roiProfit": 1500.0,
+      "roiInvestment": 1000.0,
+      "publishedRef": "standard viable fixture of the test suite",
+      "expected": {
+        "npv": 243.42599549211099,
+        "irr": 23.37519285868336,
+        "payback": 2.0,
+        "mirr": 18.285814860293502,
+        "roi": 50.0
+      }
+    },
+    {
+      "name": "mirr_zero_rates",
+      "cashFlows": [
+        -100,
+        50,
+        50
+      ],
+      "discountRate": 10.0,
+      "financeRate": 10.0,
+      "reinvestRate": 10.0,
+      "roiProfit": null,
+      "roiInvestment": null,
+      "publishedRef": "MIRR = 2.4695% (hand-verified: fv=105, pv=-100, n=2)",
+      "expected": {
+        "npv": -13.223140495867774,
+        "irr": -4.759961303864244e-10,
+        "payback": 2.0,
+        "mirr": 2.469507659595993,
+        "roi": null
+      }
+    }
+  ]
+}

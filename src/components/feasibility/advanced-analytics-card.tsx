@@ -10,7 +10,7 @@ import { useProject } from '@/hooks/use-projects';
 import { useTranslation } from '@/hooks/use-translation';
 import { formatCurrency, CURRENCIES, type CurrencyCode } from '@/lib/currencies';
 import { calculateTaxes, runScenarioAnalysis, calculateTornado, DEFAULT_SCENARIOS } from '@/lib/advanced-finance';
-import { calculateNPV, calculateIRR, calculateIndicators } from '@/lib/calculations';
+import { calculateNPV, calculateIRR, calculateIndicators, numOr } from '@/lib/calculations';
 import { Receipt, Tornado, GitBranch, TrendingUp, TrendingDown, Minus, Plus } from 'lucide-react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -31,7 +31,7 @@ export function AdvancedAnalyticsCard() {
   const fin = (project?.financialStudy as any) ?? {};
   const eco = (project?.economicStudy as any) ?? {};
   const yearsData = Array.isArray(fin.yearsData) ? fin.yearsData : [];
-  const discountRate = Number(eco.discountRate) || 10;
+  const discountRate = numOr(eco.discountRate, 10);
 
   const annualRevenues = yearsData.length ? yearsData.reduce((s: number, y: any) => s + (Number(y.revenues) || 0), 0) / yearsData.length : 0;
   const annualCosts = yearsData.length ? yearsData.reduce((s: number, y: any) => s + (Number(y.costs) || 0), 0) / yearsData.length : 0;

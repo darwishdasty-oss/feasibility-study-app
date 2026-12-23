@@ -10,7 +10,7 @@ import { useProject } from '@/hooks/use-projects';
 import { useTranslation } from '@/hooks/use-translation';
 import { Bot, Send, Sparkles, X, MessageCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { calculateIndicators } from '@/lib/calculations';
+import { calculateIndicators, numOr } from '@/lib/calculations';
 import { formatCurrency } from '@/lib/currencies';
 
 interface Message {
@@ -64,7 +64,7 @@ export function AIChatbot() {
       interestRate: Number(fin.interestRate) || 0,
       loanPeriod: Number(fin.loanPeriod) || 0,
       yearsData,
-      discountRate: Number(eco.discountRate) || 10,
+      discountRate: numOr(eco.discountRate, 10),
     });
 
     const fmt = (v: number) => formatCurrency(v, displayCurrency, locale);
@@ -72,14 +72,14 @@ export function AIChatbot() {
     // ردود بناءً على نوع السؤال
     if (q.includes('npv') || q.includes('قيمة حالية') || q.includes('صافي القيمة')) {
       return locale === 'ar'
-        ? `📊 **NPV (صافي القيمة الحالية)** = ${fmt(indicators.npv)}\n\n${indicators.npv > 0 ? '✅ موجب - المشروع يحقق عائداً يفوق معدل الخصم (${eco.discountRate || 10}%). هذا يعني أن المشروع مجدي اقتصادياً.' : '❌ سالب - المشروع لا يحقق العائد المطلوب. راجع الإيرادات والتكاليف.'}`
+        ? `📊 **NPV (صافي القيمة الحالية)** = ${fmt(indicators.npv)}\n\n${indicators.npv > 0 ? '✅ موجب - المشروع يحقق عائداً يفوق معدل الخصم (${numOr(eco.discountRate, 10)}%). هذا يعني أن المشروع مجدي اقتصادياً.' : '❌ سالب - المشروع لا يحقق العائد المطلوب. راجع الإيرادات والتكاليف.'}`
         : `📊 **NPV** = ${fmt(indicators.npv)}\n\n${indicators.npv > 0 ? '✅ Positive - project exceeds the discount rate.' : '❌ Negative - project does not meet required return.'}`;
     }
 
     if (q.includes('irr') || q.includes('العائد الداخلي')) {
       return locale === 'ar'
-        ? `📈 **IRR (معدل العائد الداخلي)** = ${indicators.irr !== null ? indicators.irr.toFixed(2) + '%' : 'غير محسوب'}\n\nمعدل الخصم = ${eco.discountRate || 10}%\n${indicators.irr !== null && indicators.irr > (Number(eco.discountRate) || 10) ? '✅ IRR أعلى من معدل الخصم = المشروع مجدي' : '❌ IRR أقل من معدل الخصم = يحتاج مراجعة'}`
-        : `📈 **IRR** = ${indicators.irr !== null ? indicators.irr.toFixed(2) + '%' : 'N/A'}\nDiscount rate = ${eco.discountRate || 10}%`;
+        ? `📈 **IRR (معدل العائد الداخلي)** = ${indicators.irr !== null ? indicators.irr.toFixed(2) + '%' : 'غير محسوب'}\n\nمعدل الخصم = ${numOr(eco.discountRate, 10)}%\n${indicators.irr !== null && indicators.irr > (numOr(eco.discountRate, 10)) ? '✅ IRR أعلى من معدل الخصم = المشروع مجدي' : '❌ IRR أقل من معدل الخصم = يحتاج مراجعة'}`
+        : `📈 **IRR** = ${indicators.irr !== null ? indicators.irr.toFixed(2) + '%' : 'N/A'}\nDiscount rate = ${numOr(eco.discountRate, 10)}%`;
     }
 
     if (q.includes('مجدي') || q.includes('جدوى') || q.includes('viable') || q.includes('feasib')) {

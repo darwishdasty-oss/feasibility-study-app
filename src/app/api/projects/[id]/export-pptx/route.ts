@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { CURRENCIES, type CurrencyCode } from '@/lib/currencies';
-import { calculateIndicators } from '@/lib/calculations';
+import { calculateIndicators, numOr } from '@/lib/calculations';
 import PptxGenJS from 'pptxgenjs';
 
 // GET /api/projects/[id]/export-pptx?currency=YER
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       interestRate: Number(fin.interestRate) || 0,
       loanPeriod: Number(fin.loanPeriod) || 0,
       yearsData,
-      discountRate: Number(eco.discountRate) || 10,
+      discountRate: numOr(eco.discountRate, 10),
     });
 
     const fmt = (yer: number) => {

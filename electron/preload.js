@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   // معلومات التطبيق
-  getAppVersion: () => process.env.npm_package_version || '1.0.0',
+  getAppVersion: () => process.env.npm_package_version || '1.1.0',
   isElectron: () => true,
   platform: () => process.platform,
 

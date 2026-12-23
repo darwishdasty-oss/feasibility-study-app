@@ -10,7 +10,7 @@ import { useAppStore } from '@/store/app-store';
 import { useProject } from '@/hooks/use-projects';
 import { useTranslation } from '@/hooks/use-translation';
 import { formatCurrency, CURRENCIES, type CurrencyCode } from '@/lib/currencies';
-import { calculateIndicators } from '@/lib/calculations';
+import { calculateIndicators, numOr } from '@/lib/calculations';
 import { runMonteCarlo, type MonteCarloResult } from '@/lib/monte-carlo';
 import { Loader2, Play, Dice5, TrendingUp, AlertTriangle, ShieldCheck } from 'lucide-react';
 import {
@@ -27,6 +27,7 @@ export function MonteCarloCard() {
   const [iterations, setIterations] = useState(1000);
   const [revVol, setRevVol] = useState(20);
   const [costVol, setCostVol] = useState(15);
+  const [seed, setSeed] = useState('');
   const [result, setResult] = useState<MonteCarloResult | null>(null);
   const [running, setRunning] = useState(false);
 
@@ -45,10 +46,12 @@ export function MonteCarloCard() {
       const res = runMonteCarlo({
         initialInvestment: Number(fin.initialInvestment) || 0,
         yearsData,
-        discountRate: Number(eco.discountRate) || 10,
+        discountRate: numOr(eco.discountRate, 10),
         revenueVolatility: revVol / 100,
         costVolatility: costVol / 100,
         iterations,
+        // بذرة اختيارية: نفس البذرة → نفس النتائج تماماً (قابلية التكرار)
+        ...(seed.trim() !== '' && Number.isFinite(Number(seed)) ? { seed: Number(seed) } : {}),
       });
       setResult(res);
     } finally {
@@ -82,7 +85,7 @@ export function MonteCarloCard() {
       </div>
 
       {/* عناصر التحكم */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4">
         <div className="space-y-1.5">
           <Label className="text-xs">{t('monteCarloIterations')}</Label>
           <Input
@@ -112,6 +115,15 @@ export function MonteCarloCard() {
             onChange={(e) => setCostVol(Math.min(100, Math.max(1, Number(e.target.value) || 15)))}
             min={1}
             max={100}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">{locale === 'ar' ? 'البذرة (اختياري)' : 'Seed (optional)'}</Label>
+          <Input
+            type="number"
+            value={seed}
+            onChange={(e) => setSeed(e.target.value)}
+            placeholder={locale === 'ar' ? 'مثال: 42' : 'e.g. 42'}
           />
         </div>
         <div className="flex items-end">
