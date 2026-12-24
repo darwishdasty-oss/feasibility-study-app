@@ -45,6 +45,7 @@ function startNextServer(port) {
           ELECTRON_NO_ATTACH_CONSOLE: '1',
           PORT: String(port),
           NODE_ENV: 'production',
+          DATABASE_URL: 'file:' + path.join(app.getAppPath(), 'db', 'custom.db'),
         },
       });
     }

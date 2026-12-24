@@ -27,55 +27,46 @@ jobs:
         run: bun install
 
       - name: Setup Database
-        run: |
-          bun run db:push
+        # NOTE: Prisma resolves relative `file:` URLs against the schema
+        # directory (prisma/), so `file:../db/custom.db` creates the database
+        # at <repo-root>/db/custom.db — exactly where electron-builder.yml
+        # (`files: db/**/*`) packages it and where electron/main.js points
+        # DATABASE_URL at runtime.
+        run: bun run db:push
         env:
-          DATABASE_URL: "file:./db/custom.db"
+          DATABASE_URL: "file:../db/custom.db"
 
       - name: Build Next.js (Standalone)
         run: bun run build
         env:
-          DATABASE_URL: "file:./db/custom.db"
+          DATABASE_URL: "file:../db/custom.db"
           NEXTAUTH_SECRET: "github-actions-build-secret"
           NEXTAUTH_URL: "http://localhost:3000"
 
-      - name: Copy static files
-        run: |
-          cp -r .next/static .next/standalone/.next/
-          cp -r public .next/standalone/
+      # Electron tooling is installed at the REPO ROOT: electron-builder must run
+      # from the root so that the `files:` globs in electron-builder.yml (written
+      # root-relative, e.g. .next/standalone/**/*) resolve correctly. Building
+      # from inside .next/standalone would silently produce an installer whose
+      # package is missing server.js and the server node_modules.
+      - name: Install Electron tooling
+        run: bun add --dev electron electron-builder
 
-      - name: Install Electron Dependencies
-        run: |
-          cd .next/standalone
-          npm init -y
-          npm install electron electron-builder --save-dev
-
-      - name: Copy Electron files
-        run: |
-          cp -r electron .next/standalone/
-          cp electron-builder.yml .next/standalone/
-          cp -r public .next/standalone/
-
-      - name: Build Electron App
-        run: |
-          cd .next/standalone
-          npx electron-builder --win --config electron-builder.yml
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Generate SHA256 checksums
+      - name: Build Electron App (NSIS installers + SHA256 checksums)
         shell: bash
         run: |
-          cd .next/standalone/dist
+          npx electron-builder --win --config electron-builder.yml
+          cd dist
           sha256sum *.exe > SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: feasibility-app-windows
           path: |
-            .next/standalone/dist/*.exe
-            .next/standalone/dist/SHA256SUMS.txt
+            dist/*.exe
+            dist/SHA256SUMS.txt
           retention-days: 30
 
       - name: Release
@@ -83,8 +74,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            .next/standalone/dist/*.exe
-            .next/standalone/dist/SHA256SUMS.txt
+            dist/*.exe
+            dist/SHA256SUMS.txt
           draft: false
           prerelease: false
           name: برنامج إعداد دراسات الجدوى ${{ github.ref_name }}

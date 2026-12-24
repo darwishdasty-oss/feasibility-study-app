@@ -1,14 +1,15 @@
 appId: com.feasibility.yemen
 productName: برنامج إعداد دراسات الجدوى
 copyright: Copyright © 2026
+asar: false
 directories:
   output: dist
   buildResources: build
 files:
   - electron/**/*
   - .next/standalone/**/*
-  - .next/static/**/*
   - public/**/*
+  - db/**/*
   - package.json
 extraResources:
   - from: public/icons
@@ -18,7 +19,6 @@ win:
     - target: nsis
       arch:
         - x64
-        - ia32
   icon: public/icons/icon-512.png
   artifactName: Feasibility-Study-App-Setup-${version}.${ext}
 nsis:
