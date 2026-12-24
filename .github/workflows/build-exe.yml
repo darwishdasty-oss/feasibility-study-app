@@ -48,8 +48,13 @@ jobs:
       # root-relative, e.g. .next/standalone/**/*) resolve correctly. Building
       # from inside .next/standalone would silently produce an installer whose
       # package is missing server.js and the server node_modules.
+      # Electron tooling comes from devDependencies (electron ^45, electron-builder ^26)
+      # and is installed by `bun install` above. A plain `bun add electron electron-builder`
+      # would upgrade to the latest MAJOR version and break this workflow (that is
+      # exactly how electron-builder 26 renamed `nsis.languages` and broke the build).
+      # This step just re-affirms the pinned install.
       - name: Install Electron tooling
-        run: bun add --dev electron electron-builder
+        run: bun install
 
       - name: Build Electron App (NSIS installers + SHA256 checksums)
         shell: bash

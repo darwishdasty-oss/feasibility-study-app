@@ -11,6 +11,12 @@ files:
   - public/**/*
   - db/**/*
   - package.json
+  # The Next.js standalone output carries its own traced node_modules
+  # (.next/standalone/node_modules). The ROOT node_modules are production
+  # deps auto-included by electron-builder and are never used at runtime
+  # (electron/main.js only spawns .next/standalone/server.js). Excluding
+  # them here cuts the installer from ~350 MB to a fraction.
+  - "!node_modules/**"
 extraResources:
   - from: public/icons
     to: icons
@@ -19,7 +25,10 @@ win:
     - target: nsis
       arch:
         - x64
-  icon: public/icons/icon-512.png
+  # A real .ico (multi-size, generated from public/icons/icon-512.png).
+  # NSIS target options below do NOT accept PNG — makensis fails with
+  # "invalid icon file".
+  icon: public/icons/icon.ico
   artifactName: Feasibility-Study-App-Setup-${version}.${ext}
 nsis:
   oneClick: false
@@ -28,12 +37,14 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: دراسات الجدوى
-  installerIcon: public/icons/icon-512.png
-  uninstallerIcon: public/icons/icon-512.png
-  installerHeaderIcon: public/icons/icon-512.png
-  languages:
-    - Arabic
-    - English
+  installerIcon: public/icons/icon.ico
+  uninstallerIcon: public/icons/icon.ico
+  installerHeaderIcon: public/icons/icon.ico
+  # electron-builder 26 renamed `nsis.languages` -> `nsis.installerLanguages`
+  # and only accepts lang_REGION codes (ar_SA/en_US), not locale names.
+  installerLanguages:
+    - ar_SA
+    - en_US
   menuCategory: Business
 mac:
   target:
